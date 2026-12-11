@@ -909,8 +909,7 @@ body.exposure-1 .scroll-loading p {
 .modal-details {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 2.35rem;
+    gap: 1.65rem;
     min-width: 0;
     transition: opacity var(--dur-fast) var(--ease);
 }
@@ -934,10 +933,11 @@ body.exposure-1 .scroll-loading p {
     display: none;
 }
 
-.modal-copy {
+.modal-facts {
     display: flex;
     flex-direction: column;
-    gap: 1.65rem;
+    align-items: flex-start;
+    gap: 2.35rem;
     min-width: 0;
 }
 
@@ -2257,7 +2257,7 @@ body.exposure-1 .btn-secondary {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px) and (orientation: portrait) {
     .modal-content {
         flex-direction: column;
         gap: 0;
@@ -2309,25 +2309,60 @@ body.exposure-1 .btn-secondary {
     }
 
     .modal-details {
+        gap: 1.35rem;
+    }
+
+    .modal-facts {
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
         gap: var(--pop-space-3);
     }
 
-    .modal-copy {
+    .modal-facts .pop-facts {
         flex: 1 1 auto;
-        gap: 1.15rem;
-    }
-
-    .modal-copy .pop-facts {
         gap: 0.6rem;
         --pop-label-track: 0.2em;
     }
 
     .modal-globe-frame {
-        --pop-globe-size: clamp(88px, 26vw, 124px);
+        --pop-globe-size: clamp(74px, 24vw, 112px);
         margin-right: 0.35rem;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    .modal-content {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(1.4rem, 3.5vw, 2.75rem);
+        padding: 1rem max(1.25rem, env(safe-area-inset-right, 0px)) 1rem max(1.25rem, env(safe-area-inset-left, 0px));
+        overflow-y: auto;
+    }
+
+    #modal-image {
+        max-height: calc(100dvh - 2rem);
+    }
+
+    .modal-info {
+        width: clamp(195px, 30vw, 275px);
+        --pop-title-size: clamp(1.2rem, 4.4vh, 1.55rem);
+        --pop-label-size: clamp(0.58rem, 1.9vh, 0.68rem);
+        --pop-label-track: 0.16em;
+        --pop-globe-size: clamp(78px, 26vh, 114px);
+    }
+
+    .modal-details {
+        gap: clamp(0.65rem, 2.4vh, 1.05rem);
+    }
+
+    .modal-facts {
+        gap: clamp(0.85rem, 3.4vh, 1.45rem);
+    }
+
+    .modal-facts .pop-facts {
+        gap: clamp(0.3rem, 1.1vh, 0.45rem);
     }
 }
 

@@ -308,7 +308,7 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
     await context.close();
 });
 
-test('mobile globe stays centered across metadata line counts and exposures reuse site surfaces', async ({
+test('mobile globe aligns with metadata across line counts, landscape fits without scroll, and exposures reuse site surfaces', async ({
     browser,
 }) => {
     const context = await browser.newContext({
@@ -320,6 +320,7 @@ test('mobile globe stays centered across metadata line counts and exposures reus
     await expect(page.locator('.gallery-item').first()).toBeVisible();
 
     const cases = [
+        { country: '', timestamp: '2026-10-11', camera: '', film: '' },
         { country: 'Turkey', timestamp: '2026-10-11', camera: '', film: '' },
         { country: 'Portugal', timestamp: '2026-10-03', camera: 'Canon EOS 80D', film: '' },
         {
@@ -330,6 +331,13 @@ test('mobile globe stays centered across metadata line counts and exposures reus
         },
     ];
 
+    const portraitResults: Array<{
+        delta: number;
+        titleClear: number;
+        titleGap: number;
+        globeW: number;
+        globeH: number;
+    }> = [];
     for (const meta of cases) {
         const result = (await page.evaluate(`(async (meta) => {
             const svc = window.app.imageService;
@@ -338,14 +346,38 @@ test('mobile globe stays centered across metadata line counts and exposures reus
             const image = svc.getImageById(id);
             Object.assign(image, { location: 'Lisbon', state: '', latitude: 38.72, longitude: -9.14 }, meta);
             await window.app.modal.open(id);
-            const copy = document.querySelector('.modal-copy').getBoundingClientRect();
+            const title = document.getElementById('modal-location').getBoundingClientRect();
+            const facts = document.querySelector('.modal-metadata').getBoundingClientRect();
             const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
-            const copyMid = copy.top + copy.height / 2;
+            const factsMid = facts.top + facts.height / 2;
             const globeMid = globe.top + globe.height / 2;
-            return { delta: Math.abs(globeMid - copyMid) };
-        })(${JSON.stringify(meta)})`)) as { delta: number };
+            return {
+                delta: Math.abs(globeMid - factsMid),
+                titleClear: globe.top - title.bottom,
+                titleGap: facts.top - title.bottom,
+                globeW: Math.round(globe.width),
+                globeH: Math.round(globe.height),
+            };
+        })(${JSON.stringify(meta)})`)) as {
+            delta: number;
+            titleClear: number;
+            titleGap: number;
+            globeW: number;
+            globeH: number;
+        };
         expect(result.delta).toBeLessThanOrEqual(2);
+        expect(result.titleClear).toBeGreaterThanOrEqual(4);
+        expect(Math.abs(result.globeW - result.globeH)).toBeLessThanOrEqual(1);
+        portraitResults.push(result);
     }
+    const [, twoLines, threeLines, fourLines] = portraitResults;
+    if (!twoLines || !threeLines || !fourLines) {
+        throw new Error('Expected 2-, 3-, and 4-line portrait measurements');
+    }
+    expect(twoLines.globeW).toBeLessThan(threeLines.globeW);
+    expect(threeLines.globeW).toBeLessThan(fourLines.globeW);
+    expect(Math.abs(twoLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
+    expect(Math.abs(threeLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
 
     const surfaces = (await page.evaluate(`(() => {
         const modal = document.getElementById('modal');
@@ -367,5 +399,40 @@ test('mobile globe stays centered across metadata line counts and exposures reus
     expect(surfaces.dark.bg).toBe('rgb(29, 20, 15)');
     expect(surfaces.gray).toEqual({ bg: 'rgb(168, 168, 168)', color: 'rgb(51, 51, 51)' });
     expect(surfaces.white).toEqual({ bg: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' });
+
+    for (const viewport of [
+        { width: 915, height: 412 },
+        { width: 844, height: 390 },
+        { width: 740, height: 360 },
+    ]) {
+        await page.setViewportSize(viewport);
+        const landscape = (await page.evaluate(`(() => {
+            window.app.modal.onViewportChange();
+            const content = document.querySelector('.modal-content');
+            const img = document.getElementById('modal-image').getBoundingClientRect();
+            const info = document.querySelector('.modal-info').getBoundingClientRect();
+            const title = document.getElementById('modal-location').getBoundingClientRect();
+            const facts = document.querySelector('.modal-metadata').getBoundingClientRect();
+            const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
+            return {
+                sideBySide: info.left >= img.right - 1,
+                stacked: title.bottom < facts.top && facts.bottom < globe.top,
+                overflow: content.scrollHeight - content.clientHeight,
+                globeW: Math.round(globe.width),
+                globeH: Math.round(globe.height),
+            };
+        })()`)) as {
+            sideBySide: boolean;
+            stacked: boolean;
+            overflow: number;
+            globeW: number;
+            globeH: number;
+        };
+        expect(landscape.sideBySide).toBe(true);
+        expect(landscape.stacked).toBe(true);
+        expect(landscape.overflow).toBeLessThanOrEqual(1);
+        expect(Math.abs(landscape.globeW - landscape.globeH)).toBeLessThanOrEqual(1);
+    }
+
     await context.close();
 });
