@@ -250,13 +250,13 @@ body.exposure-1 .pop-surface {
     pointer-events: none;
 }
 
-/* 156% box: the planet's edge sits at 64% of the gradient radius. */
+/* 156% box: the planet's edge sits at 64.1% of the gradient radius. */
 .pop-globe::before {
     inset: -28%;
     background: radial-gradient(
         circle closest-side,
         transparent 62.5%,
-        rgba(var(--pop-halo), 0.62) 64.2%,
+        rgba(var(--pop-halo), 0.62) 64.1%,
         rgba(var(--pop-halo), 0.3) 68%,
         rgba(var(--pop-halo), 0.12) 76%,
         rgba(var(--pop-halo), 0.035) 88%,
@@ -267,14 +267,14 @@ body.exposure-1 .pop-surface {
 }
 
 .pop-globe::after {
-    inset: 0;
+    inset: -1px;
     z-index: 3;
     background: radial-gradient(
         circle closest-side,
-        transparent 86%,
-        rgba(var(--pop-rim), 0.12) 93%,
-        rgba(var(--pop-rim), 0.5) 97.5%,
-        rgba(var(--pop-rim), 0.95) 99.3%,
+        transparent 85%,
+        rgba(var(--pop-rim), 0.12) 92%,
+        rgba(var(--pop-rim), 0.5) 96.5%,
+        rgba(var(--pop-rim), 0.95) 98.8%,
         transparent 100%
     );
     -webkit-mask-image: var(--pop-globe-lit);
@@ -302,7 +302,6 @@ body.exposure-1 .pop-surface {
 
 .pop-globe > .globe-container::before {
     z-index: 1;
-    box-shadow: inset 0 0 0 1px rgba(6, 4, 3, 0.7);
     background:
         radial-gradient(circle at 74% 24%, rgba(var(--pop-rim), 0.16), transparent 42%),
         radial-gradient(circle at 70% 28%, transparent 34%, rgba(6, 4, 3, calc(var(--pop-night) / 2)) 68%, rgba(6, 4, 3, var(--pop-night)) 100%);
