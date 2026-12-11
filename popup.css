@@ -20,7 +20,7 @@
     --pop-danger: #b5452f;
     --pop-radius: 3px;
 
-    --pop-title-size: clamp(2.05rem, 1.55rem + 2vw, 3.15rem);
+    --pop-title-size: clamp(1.55rem, 1.25rem + 1vw, 2.2rem);
     --pop-heading-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.9rem);
     --pop-label-size: clamp(0.68rem, 0.62rem + 0.25vw, 0.82rem);
     --pop-label-track: 0.22em;
@@ -49,7 +49,7 @@
     --pop-rim: 255, 232, 204;
     --pop-halo: 255, 214, 170;
     --pop-night: 0.88;
-    --pop-globe-filter: grayscale(1) contrast(1.12) brightness(0.72) blur(0.3px);
+    --pop-globe-filter: grayscale(1) contrast(1.16) brightness(0.74);
     --pop-grain-opacity: 0.18;
     background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
@@ -62,7 +62,7 @@ body.exposure-0 .pop-surface {
     --pop-danger: #8d2525;
     --pop-halo: 255, 238, 220;
     --pop-night: 0.62;
-    --pop-globe-filter: grayscale(1) contrast(1.05) brightness(0.95) blur(0.3px);
+    --pop-globe-filter: grayscale(1) contrast(1.08) brightness(0.95);
     --pop-grain-opacity: 0.14;
     background: #a8998a radial-gradient(130% 75% at 50% 0%, #bdae9e 0%, #a8998a 50%, #958676 100%);
 }
@@ -74,7 +74,7 @@ body.exposure-1 .pop-surface {
     --pop-danger: #8d2525;
     --pop-halo: 190, 138, 92;
     --pop-night: 0.5;
-    --pop-globe-filter: grayscale(1) contrast(1.02) brightness(1.08) blur(0.3px);
+    --pop-globe-filter: grayscale(1) contrast(1.06) brightness(1.08);
     --pop-grain-opacity: 0.12;
     background: #f1e9de radial-gradient(130% 75% at 50% 0%, #faf5ee 0%, #f1e9de 55%, #e6dccf 100%);
 }
@@ -158,6 +158,18 @@ body.exposure-1 .pop-surface {
     align-items: center;
     column-gap: 1.35rem;
     color: var(--pop-ink-soft);
+}
+
+[data-modal-facts="stacked"] .pop-facts {
+    gap: 0.7rem;
+}
+
+[data-modal-facts="stacked"] .pop-fact {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+[data-modal-facts="stacked"] .pop-fact > .pop-icon {
+    display: none;
 }
 
 /* --- Controls. Shape and type only; color comes from the host popup. --- */
@@ -289,10 +301,7 @@ body.exposure-1 .pop-surface {
     z-index: 1;
 }
 
-/* GlobeService's camera leaves the sphere at ~92% of the canvas; scale so
-   the limb meets the frame edge. */
 .pop-globe > .globe-container canvas {
-    transform: scale(1.085);
     filter: var(--pop-globe-filter);
 }
 
@@ -315,7 +324,7 @@ body.exposure-1 .pop-surface {
 
 .pop-globe > .globe-container::after {
     z-index: 2;
-    opacity: 0.35;
+    opacity: 0.14;
     mix-blend-mode: overlay;
     background-image: var(--pop-grain);
     background-size: 90px;

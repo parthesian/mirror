@@ -906,7 +906,7 @@ body.exposure-1 .scroll-loading p {
 .modal-details {
     display: flex;
     flex-direction: column;
-    gap: var(--pop-space-4);
+    gap: 1.65rem;
     min-width: 0;
     transition: opacity var(--dur-fast) var(--ease);
 }
@@ -936,6 +936,10 @@ body.exposure-1 .scroll-loading p {
     align-items: flex-start;
     gap: var(--pop-space-5);
     min-width: 0;
+}
+
+[data-modal-facts="stacked"] .modal-facts {
+    gap: 2.35rem;
 }
 
 /* Error message */
@@ -2306,7 +2310,7 @@ body.exposure-1 .btn-secondary {
     }
 
     .modal-details {
-        gap: 1.9rem;
+        gap: 1.45rem;
     }
 
     .modal-facts {
@@ -2319,6 +2323,11 @@ body.exposure-1 .btn-secondary {
     .modal-facts .pop-facts {
         flex: 1 1 auto;
         --pop-label-track: 0.18em;
+    }
+
+    [data-modal-facts="stacked"] .modal-facts .pop-facts {
+        gap: 0.6rem;
+        --pop-label-track: 0.2em;
     }
 
     .modal-facts .pop-fact {
