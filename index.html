@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="popup.css?v=20261211d">
-    <link rel="stylesheet" href="styles.css?v=20261211d">
+    <link rel="stylesheet" href="popup.css?v=20261211e">
+    <link rel="stylesheet" href="styles.css?v=20261211e">
     <script type="importmap">
     {
         "imports": {
@@ -97,7 +97,7 @@
     <div id="globe-preload-container" class="globe-container hidden" style="position: absolute; top: -9999px; left: -9999px; width: 160px; height: 160px;"></div>
 
     <!-- Modal for fullscreen view -->
-    <div id="modal" class="modal pop-surface hidden" data-modal-facts="icons" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1">
+    <div id="modal" class="modal pop-surface hidden" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1">
         <div class="modal-content">
             <div class="modal-image-container">
                 <img id="modal-image" alt="">
@@ -108,22 +108,10 @@
                     <h2 id="modal-location" class="modal-place pop-title" aria-label="Place"></h2>
                     <div class="modal-facts">
                         <ul class="modal-metadata pop-facts">
-                            <li id="modal-country-row" class="pop-fact hidden">
-                                <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#map-pin"/></svg>
-                                <span id="modal-country" class="pop-label" aria-label="Country"></span>
-                            </li>
-                            <li id="modal-date-row" class="pop-fact hidden">
-                                <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#calendar"/></svg>
-                                <span id="modal-timestamp" class="pop-label" aria-label="Date"></span>
-                            </li>
-                            <li id="modal-camera-row" class="pop-fact hidden">
-                                <svg class="pop-icon" aria-hidden="true"><use id="modal-camera-icon" href="/icons/lucide.svg#camera"/></svg>
-                                <span id="modal-camera-name" class="pop-label" aria-label="Camera"></span>
-                            </li>
-                            <li id="modal-film-row" class="pop-fact hidden">
-                                <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#film"/></svg>
-                                <span id="modal-film-name" class="pop-label" aria-label="Film"></span>
-                            </li>
+                            <li id="modal-country-row" class="pop-fact hidden"><span id="modal-country" class="pop-label" aria-label="Country"></span></li>
+                            <li id="modal-date-row" class="pop-fact hidden"><span id="modal-timestamp" class="pop-label" aria-label="Date"></span></li>
+                            <li id="modal-camera-row" class="pop-fact hidden"><span id="modal-camera-name" class="pop-label" aria-label="Camera"></span></li>
+                            <li id="modal-film-row" class="pop-fact hidden"><span id="modal-film-name" class="pop-label" aria-label="Film"></span></li>
                         </ul>
                         <div class="modal-globe-frame pop-globe">
                             <div id="modal-globe" class="globe-container hidden"></div>
@@ -159,7 +147,7 @@
     <script src="js/overlayBackStack.js?v=20260930a"></script>
     <script src="js/overlayLifecycle.js?v=20261024a"></script>
     <script src="js/photoZoom.js?v=20261113a"></script>
-    <script src="js/modal.js?v=20261211c"></script>
+    <script src="js/modal.js?v=20261211e"></script>
     <script src="js/filmEffects.js?v=20260406e"></script>
     <script src="js/globeStyle.js?v=20261113a"></script>
     <script src="js/globeEarthLayer.js?v=20261113a"></script>

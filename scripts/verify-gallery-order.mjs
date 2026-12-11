@@ -341,10 +341,6 @@ assert(Gallery.defaultLayoutMode({ innerWidth: 1280 }) === 'grid', 'desktops def
 assert(Gallery.isMobileViewport({ innerWidth: 768 }) === true, '768px is still the compact breakpoint');
 assert(Gallery.isMobileViewport({ innerWidth: 769, innerHeight: 900 }) === false, 'a tall desktop is not compact');
 assert(Gallery.isMobileViewport({ innerWidth: 900, innerHeight: 400 }) === true, 'a short landscape is compact');
-assert(Modal.cameraIconKind('Rolleicord') === 'tlr', 'Rolleicord maps to the TLR icon');
-assert(Modal.cameraIconKind('Rolleicord Vb') === 'tlr', 'Rolleicord variants still use the TLR icon');
-assert(Modal.cameraIconKind('iPhone 15 Pro') === 'mobile', 'iPhone maps to the mobile icon');
-assert(Modal.cameraIconKind('Canon EOS R5') === 'dslr', 'other cameras keep the SLR icon');
 
 const swipe = (overrides) => Modal.classifyTouchGesture({ onImage: true, viewportWidth: 390, duration: 180, ...overrides });
 assert(swipe({ dx: -90, dy: 6 }) === 'next', 'a quick left flick on the photo goes to the next photo');
@@ -371,13 +367,11 @@ assert(indexHtml.includes('js/generated/photo-colors.js'), 'public page loads th
 assert(indexHtml.includes('js/mockPhotos.js'), 'public page can install the opt-in mock catalog');
 assert(indexHtml.includes('js/galleryTransition.js'), 'public page loads the settle helper');
 assert(indexHtml.includes('js/overlayBackStack.js'), 'public page loads the same-URL overlay back stack');
-for (const icon of ['map-pin', 'calendar', 'camera', 'film']) {
-    assert(indexHtml.includes(`/icons/lucide.svg#${icon}`), `photo modal draws the ${icon} fact from the Lucide sprite`);
-}
 const iconSprite = fs.readFileSync(path.join(repoRoot, 'public/icons/lucide.svg'), 'utf8');
-for (const icon of Object.values(Modal.CAMERA_ICONS)) {
-    assert(iconSprite.includes(`<symbol id="${icon}"`), `icon sprite defines the ${icon} camera glyph`);
+for (const icon of ['x', 'rotate-cw', 'chevron-left', 'chevron-right', 'triangle-alert']) {
+    assert(iconSprite.includes(`<symbol id="${icon}"`), `icon sprite defines the ${icon} glyph`);
 }
+assert(!indexHtml.includes('data-modal-facts'), 'photo modal uses the stacked layout without a toggle');
 for (const earth of ['public/earth_atmos_512.webp', 'public/earth_atmos_2048.webp']) {
     assert(fs.existsSync(path.join(repoRoot, earth)), `earth texture ${earth} exists`);
 }

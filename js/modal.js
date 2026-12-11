@@ -16,7 +16,6 @@ class Modal {
         this.modalTimestamp = document.getElementById('modal-timestamp');
         this.modalCameraRow = document.getElementById('modal-camera-row');
         this.modalCameraName = document.getElementById('modal-camera-name');
-        this.modalCameraIcon = document.getElementById('modal-camera-icon');
         this.modalFilmRow = document.getElementById('modal-film-row');
         this.modalFilmName = document.getElementById('modal-film-name');
         this.globeContainer = document.getElementById('modal-globe');
@@ -369,13 +368,11 @@ class Modal {
 
     renderDetails(image) {
         this.modalImage.alt = image.description || 'Photo';
-        const camera = String(image.camera || '').trim();
         Modal.fillFact(this.modalLocation, this.modalLocation, this.formatLocationWithState(image));
         Modal.fillFact(this.modalCountryRow, this.modalCountry, String(image.country || '').trim());
         Modal.fillFact(this.modalDateRow, this.modalTimestamp, this.imageService.formatTimestamp(image.timestamp));
-        Modal.fillFact(this.modalCameraRow, this.modalCameraName, camera);
+        Modal.fillFact(this.modalCameraRow, this.modalCameraName, String(image.camera || '').trim());
         Modal.fillFact(this.modalFilmRow, this.modalFilmName, String(image.film || '').trim());
-        this.modalCameraIcon?.setAttribute('href', `${Modal.ICON_SPRITE}#${Modal.CAMERA_ICONS[Modal.cameraIconKind(camera)]}`);
 
         this.modalDetails?.classList.remove('is-pending');
         this.syncModalGlobeSize();
@@ -1642,50 +1639,7 @@ class Modal {
         if (field) field.textContent = value;
         row?.classList.toggle('hidden', !value);
     }
-
-    /**
-     * @param {string} name - Camera or device name from metadata
-     * @returns {'tlr'|'mobile'|'dslr'}
-     */
-    static cameraIconKind(name) {
-        if (Modal.isTlrCameraName(name)) return 'tlr';
-        if (Modal.isMobileCameraName(name)) return 'mobile';
-        return 'dslr';
-    }
-
-    /**
-     * Twin-lens reflex bodies get their own glyph.
-     * @param {string} name - Camera or device name from metadata
-     * @returns {boolean}
-     */
-    static isTlrCameraName(name) {
-        const n = (name || '').toLowerCase();
-        if (!n.trim()) return false;
-        return n.includes('rolleicord') || n.includes('rolleiflex') || /\btlr\b/.test(n);
-    }
-
-    /**
-     * Heuristic for icon: common phone / tablet device strings use the mobile glyph.
-     * @param {string} name - Camera or device name from metadata
-     * @returns {boolean} Whether to show the mobile icon
-     */
-    static isMobileCameraName(name) {
-        const n = (name || '').toLowerCase();
-        if (!n.trim()) {
-            return false;
-        }
-        const mobileHints = [
-            'iphone', 'ipad', 'ipod', 'pixel', 'galaxy', 'samsung', 'oneplus', 'one plus', '1+', 'xiaomi', 'huawei', 'oppo',
-            'vivo', 'motorola', 'lg-', 'nokia', 'mobile', 'phone', 'android', 'sm-', 'rmx', 'redmi', 'honor',
-            'realme', 'nothing phone', 'asus_z'
-        ];
-        return mobileHints.some((h) => n.includes(h));
-    }
 }
-
-Modal.ICON_SPRITE = '/icons/lucide.svg';
-
-Modal.CAMERA_ICONS = { tlr: 'camera-tlr', mobile: 'smartphone', dslr: 'camera' };
 
 /** Transparent 1×1 GIF: a valid, instantly decoded "nothing" for the viewer. */
 Modal.BLANK_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';

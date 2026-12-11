@@ -147,29 +147,15 @@ body.exposure-1 .pop-surface {
 
 .pop-facts {
     display: grid;
-    gap: var(--pop-space-3);
+    gap: 0.7rem;
     list-style: none;
     min-width: 0;
 }
 
 .pop-fact {
     display: grid;
-    grid-template-columns: var(--pop-icon-size) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 1.35rem;
-    color: var(--pop-ink-soft);
-}
-
-[data-modal-facts="stacked"] .pop-facts {
-    gap: 0.7rem;
-}
-
-[data-modal-facts="stacked"] .pop-fact {
     grid-template-columns: minmax(0, 1fr);
-}
-
-[data-modal-facts="stacked"] .pop-fact > .pop-icon {
-    display: none;
+    align-items: center;
 }
 
 /* --- Controls. Shape and type only; color comes from the host popup. --- */
