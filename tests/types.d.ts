@@ -12,6 +12,19 @@ declare module 'node:path' {
     export function dirname(path: string): string;
 }
 
+declare module 'node:child_process' {
+    export function execFileSync(
+        file: string,
+        args: string[],
+        options: { env?: Record<string, string | undefined>; encoding: 'utf8' },
+    ): string;
+}
+
+declare const process: {
+    execPath: string;
+    env: Record<string, string | undefined>;
+};
+
 declare module 'node:url' {
     export function fileURLToPath(url: string | URL): string;
 }

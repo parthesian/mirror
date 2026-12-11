@@ -33,12 +33,25 @@ export const photoPatchSchema = z.object({
     camera: z.string().optional(),
     film: z.string().optional(),
     takenAt: z.string().optional(),
+    sortOrder: z.number().int().optional(),
     latitude: z.union([z.number(), z.string(), z.null()]).optional(),
     longitude: z.union([z.number(), z.string(), z.null()]).optional(),
     colors: z.union([z.array(z.string()), z.string()]).optional(),
 });
 
 export type PhotoPatchInput = z.infer<typeof photoPatchSchema>;
+
+export const photoOrderItemSchema = z.object({
+    id: z.string().trim().min(1),
+    sortOrder: z.number().int(),
+    takenAt: z.string().optional(),
+});
+
+export const photoOrderPatchSchema = z.object({
+    items: z.array(photoOrderItemSchema).min(1).max(500),
+});
+
+export type PhotoOrderPatchInput = z.infer<typeof photoOrderPatchSchema>;
 
 export const photoListItemSchema = z.object({
     id: z.string(),
@@ -59,6 +72,7 @@ const imageAssetSchema = z.object({
 export const photoDetailSchema = photoListItemSchema.extend({
     location: z.string(),
     description: z.string(),
+    sortOrder: z.number().int(),
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
     country: z.string(),

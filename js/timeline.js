@@ -476,6 +476,10 @@ class Timeline {
     }
 
     imageYearMonth(img) {
+        const parsed = window.PhotoDates?.parseCalendarDate(img.timestamp);
+        if (parsed) {
+            return { year: parsed.year, month: parsed.month };
+        }
         const d = new Date(img.timestamp);
         return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
     }

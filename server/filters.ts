@@ -41,9 +41,5 @@ export function photoFilterSql(filters: PhotoFilters): SQL | undefined {
 }
 
 export function cursorSql(cursor: PhotoCursor): SQL {
-    return sql`(
-        ${photos.takenAt} < ${cursor.takenAt}
-        OR (${photos.takenAt} = ${cursor.takenAt} AND ${photos.uploadedAt} < ${cursor.uploadedAt})
-        OR (${photos.takenAt} = ${cursor.takenAt} AND ${photos.uploadedAt} = ${cursor.uploadedAt} AND ${photos.id} < ${cursor.id})
-    )`;
+    return sql`(${photos.takenAt}, ${photos.sortOrder}, ${photos.uploadedAt}, ${photos.id}) < (${cursor.takenAt}, ${cursor.sortOrder}, ${cursor.uploadedAt}, ${cursor.id})`;
 }

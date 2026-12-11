@@ -145,6 +145,7 @@ class ImageService {
             location: photo.location || 'Unknown location',
             timestamp: photo.takenAt || photo.timestamp || photo.createdAt || new Date().toISOString(),
             uploadedAt: photo.uploadedAt || photo.timestamp || new Date().toISOString(),
+            sortOrder: Number.isFinite(Number(photo.sortOrder)) ? Math.trunc(Number(photo.sortOrder)) : 0,
             url: mockAssets.url || photo.image?.url || photo.imageUrl || photo.url || this.buildPhotoAssetUrl(id, 'full'),
             thumbnailUrl: mockAssets.thumbnailUrl || photo.thumbnail?.url || photo.thumbnailUrl || photo.image?.url || photo.imageUrl || photo.url || this.buildPhotoAssetUrl(id, 'thumb'),
             storageKey: photo.storageKey || photo.s3Key || photo.key || '',
@@ -573,6 +574,31 @@ class ImageService {
             ...payload,
             photo: this.mapPhoto(payload.photo)
         };
+    }
+
+    /**
+     * Persist batched photo sort-order (and optional date) updates in one request.
+     * @param {Array<{id: string, sortOrder: number, takenAt?: string}>} items - Updates to save
+     * @returns {Promise<Object>} Batch save response
+     */
+    async reorderPhotos(items) {
+        const response = await fetch(this.buildApiUrl('/api/admin/photos/order'), {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ items })
+        });
+        const payload = await this.parseJsonResponse(response);
+
+        if (!response.ok) {
+            const error = new Error(payload.error || 'Unable to save photo order.');
+            error.status = response.status;
+            throw error;
+        }
+
+        return payload;
     }
 
     /**
@@ -1007,19 +1033,35 @@ class ImageService {
     }
 
     /**
-     * Normalize the legacy timestamp input into an ISO timestamp.
-     * @param {Object|null} timestamp - Legacy timestamp object
-     * @returns {string|null} ISO timestamp
+     * Normalize a calendar date string or legacy { year, month, day } object to YYYY-MM-DD.
+     * @param {string|Object|null} timestamp - Calendar date string or legacy date parts
+     * @returns {string|null} Plain YYYY-MM-DD calendar date
      */
     normalizeTimestamp(timestamp) {
-        if (!timestamp || !timestamp.year || !timestamp.month || !timestamp.day) {
+        if (!timestamp) {
             return null;
         }
 
-        const year = timestamp.year;
+        if (typeof timestamp === 'string') {
+            if (window.PhotoDates?.normalizeCalendarDate) {
+                return window.PhotoDates.normalizeCalendarDate(timestamp);
+            }
+            const trimmed = timestamp.trim();
+            return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+        }
+
+        if (!timestamp.year || !timestamp.month || !timestamp.day) {
+            return null;
+        }
+
+        if (window.PhotoDates?.formatCalendarDate) {
+            return window.PhotoDates.formatCalendarDate(timestamp.year, timestamp.month, timestamp.day);
+        }
+
+        const year = String(timestamp.year).padStart(4, '0');
         const month = String(timestamp.month).padStart(2, '0');
         const day = String(timestamp.day).padStart(2, '0');
-        return `${year}-${month}-${day}T12:00:00.000Z`;
+        return `${year}-${month}-${day}`;
     }
 
     /**
@@ -1162,16 +1204,26 @@ class ImageService {
     }
 
     /**
-     * Format timestamp for display.
-     * @param {string} timestamp - ISO timestamp string
+     * Format a calendar date for display without shifting across viewer timezones.
+     * @param {string} timestamp - YYYY-MM-DD or legacy ISO string
      * @returns {string} Formatted date string
      */
     formatTimestamp(timestamp) {
-        const date = new Date(timestamp);
+        if (window.PhotoDates?.formatCalendarDateDisplay) {
+            return window.PhotoDates.formatCalendarDateDisplay(timestamp);
+        }
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(timestamp || '').trim());
+        const date = match
+            ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+            : new Date(timestamp);
+        if (Number.isNaN(date.getTime())) {
+            return '';
+        }
         return date.toLocaleDateString('en-US', {
             year: 'numeric',
             month: 'long',
-            day: 'numeric'
+            day: 'numeric',
+            timeZone: 'UTC'
         });
     }
 

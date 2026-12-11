@@ -7,6 +7,7 @@ export const photos = sqliteTable('photos', {
     description: text('description').default(''),
     takenAt: text('taken_at').notNull(),
     uploadedAt: text('uploaded_at').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
     width: integer('width'),
     height: integer('height'),
     latitude: real('latitude'),

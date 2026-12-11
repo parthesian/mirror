@@ -28,6 +28,7 @@ export function mapPhotoDetail(row: PhotoRow): PhotoDetail {
         description: row.description ?? '',
         takenAt: row.takenAt,
         uploadedAt: row.uploadedAt,
+        sortOrder: row.sortOrder,
         width,
         height,
         latitude: row.latitude ?? null,

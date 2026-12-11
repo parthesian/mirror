@@ -26,11 +26,17 @@ class AdminUploadPage {
         this.tabButtons = Array.from(document.querySelectorAll('[data-admin-tab]'));
         this.sections = Array.from(document.querySelectorAll('[data-admin-section]'));
         this.metadataTableBody = document.getElementById('metadata-table-body');
+        this.metadataTableWrap = document.querySelector('.admin-table-wrap');
         this.metadataSearch = document.getElementById('metadata-search');
         this.metadataCount = document.getElementById('metadata-count');
         this.metadataSaveStatus = document.getElementById('metadata-save-status');
         this.metadataEmpty = document.getElementById('metadata-empty');
         this.loadMoreMetadataBtn = document.getElementById('load-more-metadata');
+        this.sortByDateBtn = document.getElementById('sort-by-date-button');
+        this.saveOrderBtn = document.getElementById('save-order-button');
+        this.resetOrderBtn = document.getElementById('reset-order-button');
+        this.orderPendingStatus = document.getElementById('order-pending-status');
+        this.orderHint = document.getElementById('order-hint');
         this.colorBackfillStatus = document.getElementById('color-backfill-status');
         this.colorBackfillButton = document.getElementById('color-backfill-button');
         this.isBackfillingColors = false;
@@ -40,11 +46,18 @@ class AdminUploadPage {
         this.confirmCancelBtn = document.getElementById('admin-confirm-cancel');
         this.confirmAcceptBtn = document.getElementById('admin-confirm-accept');
         this.adminPhotos = [];
+        this.pendingOrderUpdates = [];
+        this.isSavingOrder = false;
         this.metadataCursor = null;
         this.metadataHasMore = false;
         this.isLoadingMetadata = false;
         this.confirmResolver = null;
         this.confirmPreviousFocus = null;
+        this.reorder = new window.AdminReorder({
+            tbody: this.metadataTableBody,
+            tableWrap: this.metadataTableWrap,
+            onOrderChange: () => this.handleOrderChange()
+        });
 
         this.init();
     }
@@ -93,6 +106,9 @@ class AdminUploadPage {
         this.metadataSearch.addEventListener('input', () => this.filterMetadataRows());
         this.loadMoreMetadataBtn.addEventListener('click', () => this.loadMetadata({ append: true }));
         this.colorBackfillButton?.addEventListener('click', () => this.runColorBackfill());
+        this.sortByDateBtn?.addEventListener('click', () => this.handleSortByDate());
+        this.saveOrderBtn?.addEventListener('click', () => this.saveOrderChanges());
+        this.resetOrderBtn?.addEventListener('click', () => this.resetOrderChanges());
 
         const markDirty = (event) => {
             const row = event.target.closest('tr');
@@ -100,6 +116,9 @@ class AdminUploadPage {
                 return;
             }
             this.markMetadataRowDirty(row);
+            if (event.target.dataset.field === 'takenAt') {
+                this.handleOrderChange();
+            }
         };
         this.metadataTableBody.addEventListener('input', markDirty);
         this.metadataTableBody.addEventListener('change', markDirty);
@@ -220,15 +239,7 @@ class AdminUploadPage {
             return;
         }
 
-        let timestamp = null;
-        if (timestampValue) {
-            const date = new Date(timestampValue);
-            timestamp = {
-                day: date.getDate(),
-                month: date.getMonth() + 1,
-                year: date.getFullYear()
-            };
-        }
+        const timestamp = timestampValue || window.PhotoDates?.todayLocalCalendarDate() || null;
 
         const coords = {};
         if (latitudeValue !== '' && longitudeValue !== '') {
@@ -296,6 +307,7 @@ class AdminUploadPage {
             this.renderMetadataRows(append ? page.photos : this.adminPhotos, append);
             this.loadMoreMetadataBtn.classList.toggle('hidden', !this.metadataHasMore);
             this.filterMetadataRows();
+            this.handleOrderChange();
             this.setMetadataStatus('');
         } catch (error) {
             console.error('Failed to load admin metadata:', error);
@@ -326,6 +338,8 @@ class AdminUploadPage {
         const row = document.createElement('tr');
         row.dataset.photoId = photo.id;
         row.dataset.search = this.getPhotoSearchText(photo);
+
+        row.appendChild(this.reorder.createOrderCell(photo));
 
         const photoCell = document.createElement('td');
         photoCell.className = 'admin-photo-cell';
@@ -467,10 +481,45 @@ class AdminUploadPage {
     }
 
     setRowBusy(row, busy) {
-        row.querySelectorAll('button').forEach((button) => {
+        row.querySelectorAll('.admin-row-actions button').forEach((button) => {
             button.dataset.busy = busy ? 'true' : 'false';
             button.disabled = busy || (button.matches('[data-save-photo]') && !row.classList.contains('is-dirty'));
         });
+    }
+
+    syncRowDirtyState(row, saved) {
+        const dirty = this.isRowMetadataDirty(row, saved);
+        row.classList.toggle('is-dirty', dirty);
+        const saveButton = row.querySelector('[data-save-photo]');
+        if (!saveButton || saveButton.dataset.busy === 'true') {
+            return;
+        }
+        saveButton.disabled = !dirty;
+        saveButton.textContent = dirty ? 'save' : 'saved';
+    }
+
+    isRowMetadataDirty(row, saved) {
+        if (!saved) {
+            return false;
+        }
+        const read = (field) => row.querySelector(`[data-field="${field}"]`)?.value.trim() ?? '';
+        const sameCoord = (raw, stored) => {
+            if (raw === '') {
+                return stored === null || stored === undefined;
+            }
+            return Number(raw) === stored;
+        };
+        return (
+            read('takenAt') !== this.toDateInputValue(saved.timestamp)
+            || read('location') !== (saved.location || '')
+            || read('country') !== (saved.country || '')
+            || read('state') !== (saved.state || '')
+            || read('camera') !== (saved.camera || '')
+            || read('film') !== (saved.film || '')
+            || read('description') !== (saved.description || '')
+            || !sameCoord(read('latitude'), saved.latitude)
+            || !sameCoord(read('longitude'), saved.longitude)
+        );
     }
 
     async saveMetadataRow(row, saveButton) {
@@ -501,16 +550,33 @@ class AdminUploadPage {
         this.setMetadataStatus('Saving changes...');
 
         try {
+            const previousDate = this.toDateInputValue(
+                this.adminPhotos.find((photo) => photo.id === row.dataset.photoId)?.timestamp
+            );
             const result = await this.imageService.updatePhotoMetadata(row.dataset.photoId, metadata);
             const photoIndex = this.adminPhotos.findIndex((photo) => photo.id === result.photo.id);
             if (photoIndex !== -1) {
                 this.adminPhotos[photoIndex] = result.photo;
             }
+            const nextDate = this.toDateInputValue(result.photo.timestamp);
+            const dateInput = row.querySelector('[data-field="takenAt"]');
+            if (dateInput && dateInput.value !== nextDate) {
+                dateInput.value = nextDate;
+            }
             row.dataset.search = this.getPhotoSearchText(result.photo);
             row.classList.remove('is-dirty');
             saveButton.textContent = 'saved';
+            if (previousDate !== nextDate && window.PhotoOrder?.comparePhotosChronoDesc) {
+                this.adminPhotos.sort((left, right) => window.PhotoOrder.comparePhotosChronoDesc(
+                    { id: left.id, takenAt: this.toDateInputValue(left.timestamp), sortOrder: left.sortOrder, uploadedAt: left.uploadedAt },
+                    { id: right.id, takenAt: this.toDateInputValue(right.timestamp), sortOrder: right.sortOrder, uploadedAt: right.uploadedAt }
+                ));
+                this.reorder.restoreRowOrder(this.adminPhotos.map((photo) => photo.id));
+                this.updateMetadataCursor();
+            }
             this.setMetadataStatus('Changes saved.');
             this.filterMetadataRows();
+            this.handleOrderChange();
         } catch (error) {
             console.error('Failed to save metadata:', error);
             saveButton.textContent = 'retry';
@@ -540,8 +606,10 @@ class AdminUploadPage {
             await this.imageService.deletePhoto(photoId);
             this.adminPhotos = this.adminPhotos.filter((photo) => photo.id !== photoId);
             row.remove();
+            this.updateMetadataCursor();
             this.setMetadataStatus('Photo and metadata deleted.');
             this.filterMetadataRows();
+            this.handleOrderChange();
         } catch (error) {
             console.error('Failed to delete photo:', error);
             deleteButton.textContent = 'delete';
@@ -568,6 +636,207 @@ class AdminUploadPage {
             : `${total} photo${total === 1 ? '' : 's'} loaded${this.metadataHasMore ? ' · more available' : ''}`;
         this.metadataEmpty.classList.toggle('hidden', visibleCount !== 0);
         this.metadataEmpty.textContent = query ? 'No loaded photos match your search.' : 'No photos found.';
+        this.reorder.refreshGroups({ searchActive: Boolean(query) });
+        if (this.sortByDateBtn) {
+            this.sortByDateBtn.disabled = Boolean(query) || total < 2 || this.isSavingOrder;
+        }
+        if (this.orderHint) {
+            this.orderHint.textContent = query
+                ? 'Clear search to reorder photos.'
+                : 'Drag or use ↑/↓ to reorder photos from the same date.';
+        }
+    }
+
+    computePendingOrderUpdates() {
+        if (!window.PhotoOrder?.computeOrderUpdates || !this.adminPhotos.length) {
+            return [];
+        }
+        const savedById = new Map(
+            this.adminPhotos.map((photo) => [
+                photo.id,
+                {
+                    id: photo.id,
+                    takenAt: this.toDateInputValue(photo.timestamp),
+                    sortOrder: photo.sortOrder ?? 0,
+                    uploadedAt: photo.uploadedAt || ''
+                }
+            ])
+        );
+        const currentPhotos = this.reorder.getRows()
+            .map((row) => {
+                const id = row.dataset.photoId;
+                const saved = id ? savedById.get(id) : null;
+                if (!id || !saved) {
+                    return null;
+                }
+                const rawDate = row.querySelector('[data-field="takenAt"]')?.value.trim() || '';
+                const takenAt = this.toDateInputValue(rawDate) || saved.takenAt;
+                return {
+                    id,
+                    takenAt,
+                    sortOrder: saved.sortOrder,
+                    uploadedAt: saved.uploadedAt
+                };
+            })
+            .filter(Boolean);
+
+        return window.PhotoOrder.computeOrderUpdates(currentPhotos, savedById, {
+            hasMore: this.metadataHasMore
+        });
+    }
+
+    handleOrderChange() {
+        const searchActive = Boolean(this.metadataSearch.value.trim());
+        this.reorder.refreshGroups({ searchActive });
+        this.pendingOrderUpdates = this.computePendingOrderUpdates();
+        this.updateOrderToolbar();
+    }
+
+    updateOrderToolbar() {
+        const count = this.pendingOrderUpdates.length;
+        const hasPending = count > 0;
+        if (this.orderPendingStatus) {
+            this.orderPendingStatus.classList.toggle('hidden', !hasPending);
+            this.orderPendingStatus.textContent = hasPending
+                ? `${count} photo${count === 1 ? '' : 's'} to update`
+                : '';
+        }
+        if (this.resetOrderBtn) {
+            this.resetOrderBtn.classList.toggle('hidden', !hasPending);
+            this.resetOrderBtn.disabled = this.isSavingOrder;
+        }
+        if (this.saveOrderBtn) {
+            this.saveOrderBtn.classList.toggle('hidden', !hasPending);
+            this.saveOrderBtn.disabled = this.isSavingOrder;
+            if (!this.isSavingOrder) {
+                this.saveOrderBtn.textContent = 'save order';
+            }
+        }
+        if (this.sortByDateBtn) {
+            const searchActive = Boolean(this.metadataSearch.value.trim());
+            this.sortByDateBtn.disabled = searchActive || this.adminPhotos.length < 2 || this.isSavingOrder;
+        }
+    }
+
+    handleSortByDate() {
+        if (this.metadataSearch.value.trim() || this.isSavingOrder) {
+            return;
+        }
+        const moved = this.reorder.sortRowsByDate();
+        this.handleOrderChange();
+        if (!moved && !this.pendingOrderUpdates.length) {
+            this.setMetadataStatus('Already sorted chronologically by date.');
+        } else if (this.pendingOrderUpdates.length) {
+            this.setMetadataStatus('Sorted by date. Click "save order" to persist.');
+        }
+    }
+
+    updateMetadataCursor() {
+        if (!this.metadataHasMore || !this.adminPhotos.length || !window.PhotoOrder?.encodeCursor) {
+            return;
+        }
+        const last = this.adminPhotos[this.adminPhotos.length - 1];
+        if (!last) {
+            return;
+        }
+        this.metadataCursor = window.PhotoOrder.encodeCursor({
+            takenAt: this.toDateInputValue(last.timestamp) || last.timestamp,
+            sortOrder: last.sortOrder ?? 0,
+            uploadedAt: last.uploadedAt,
+            id: last.id
+        });
+    }
+
+    async saveOrderChanges() {
+        if (this.isSavingOrder) {
+            return;
+        }
+        const updates = this.computePendingOrderUpdates();
+        if (!updates.length) {
+            this.handleOrderChange();
+            return;
+        }
+
+        const rowById = new Map(this.reorder.getRows().map((row) => [row.dataset.photoId, row]));
+        for (const item of updates) {
+            if (item.takenAt === undefined) {
+                continue;
+            }
+            const dateInput = rowById.get(item.id)?.querySelector('[data-field="takenAt"]');
+            if (dateInput && !dateInput.reportValidity()) {
+                return;
+            }
+        }
+
+        this.isSavingOrder = true;
+        if (this.saveOrderBtn) {
+            this.saveOrderBtn.textContent = 'saving';
+        }
+        this.updateOrderToolbar();
+        this.setMetadataStatus('Saving photo order...');
+
+        try {
+            await this.imageService.reorderPhotos(updates);
+            const updatesById = new Map(updates.map((item) => [item.id, item]));
+            const savedById = new Map(this.adminPhotos.map((photo) => [photo.id, photo]));
+            const nextPhotos = [];
+
+            for (const row of this.reorder.getRows()) {
+                const id = row.dataset.photoId;
+                const existing = id ? savedById.get(id) : null;
+                if (!existing) {
+                    continue;
+                }
+                const change = updatesById.get(id);
+                const updated = change
+                    ? {
+                        ...existing,
+                        sortOrder: change.sortOrder,
+                        timestamp: change.takenAt ?? existing.timestamp
+                    }
+                    : existing;
+                nextPhotos.push(updated);
+                if (change) {
+                    row.dataset.search = this.getPhotoSearchText(updated);
+                    this.syncRowDirtyState(row, updated);
+                }
+            }
+
+            this.adminPhotos = nextPhotos;
+            this.updateMetadataCursor();
+            this.pendingOrderUpdates = [];
+            this.setMetadataStatus(
+                `Photo order saved (${updates.length} photo${updates.length === 1 ? '' : 's'} updated).`
+            );
+        } catch (error) {
+            console.error('Failed to save photo order:', error);
+            this.setMetadataStatus(error.message || 'Failed to save photo order.', true);
+        } finally {
+            this.isSavingOrder = false;
+            this.handleOrderChange();
+        }
+    }
+
+    resetOrderChanges() {
+        if (this.isSavingOrder) {
+            return;
+        }
+        const savedById = new Map(this.adminPhotos.map((photo) => [photo.id, photo]));
+        for (const row of this.reorder.getRows()) {
+            const saved = savedById.get(row.dataset.photoId);
+            if (!saved) {
+                continue;
+            }
+            const dateInput = row.querySelector('[data-field="takenAt"]');
+            const savedDate = this.toDateInputValue(saved.timestamp);
+            if (dateInput && dateInput.value !== savedDate) {
+                dateInput.value = savedDate;
+            }
+            this.syncRowDirtyState(row, saved);
+        }
+        this.reorder.restoreRowOrder(this.adminPhotos.map((photo) => photo.id));
+        this.handleOrderChange();
+        this.setMetadataStatus('Order changes reverted.');
     }
 
     createColorSwatches(colors) {
@@ -715,8 +984,11 @@ class AdminUploadPage {
         if (!value) {
             return '';
         }
-        const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+        if (window.PhotoDates?.normalizeCalendarDate) {
+            return window.PhotoDates.normalizeCalendarDate(value) || '';
+        }
+        const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value).trim());
+        return match ? match[1] : '';
     }
 
     setMetadataStatus(message, isError = false) {

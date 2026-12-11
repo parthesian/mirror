@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gallery Admin</title>
     <link rel="icon" type="image/svg+xml" href="../mirror.svg">
-    <link rel="stylesheet" href="../styles.css?v=20261125a">
+    <link rel="stylesheet" href="../styles.css?v=20261211a">
 </head>
 <body class="exposure-0 admin-page">
     <main class="admin-shell">
@@ -45,10 +45,22 @@
                     <span id="color-backfill-status" class="admin-color-backfill-status">Checking stored colors...</span>
                     <button type="button" id="color-backfill-button" class="btn btn-secondary hidden">compute missing colors</button>
                 </div>
+                <div class="admin-order-toolbar">
+                    <div class="admin-order-toolbar-group">
+                        <button type="button" id="sort-by-date-button" class="btn btn-secondary admin-order-btn">sort by date</button>
+                        <span id="order-hint" class="admin-order-hint">Drag or use ↑/↓ to reorder photos from the same date.</span>
+                    </div>
+                    <div class="admin-order-toolbar-actions">
+                        <span id="order-pending-status" class="admin-order-pending-status hidden" role="status" aria-live="polite"></span>
+                        <button type="button" id="reset-order-button" class="btn btn-secondary admin-order-btn hidden">reset</button>
+                        <button type="button" id="save-order-button" class="btn btn-primary admin-order-btn hidden">save order</button>
+                    </div>
+                </div>
 
                 <div class="admin-table-wrap">
                     <table class="admin-metadata-table">
                         <colgroup>
+                            <col class="admin-col-order">
                             <col class="admin-col-photo">
                             <col class="admin-col-date">
                             <col class="admin-col-location">
@@ -63,6 +75,7 @@
                         </colgroup>
                         <thead>
                             <tr>
+                                <th scope="col">order</th>
                                 <th scope="col">photo</th>
                                 <th scope="col">date</th>
                                 <th scope="col">location</th>
@@ -191,9 +204,10 @@
     </div>
 
     <script src="../js/config.js?v=20260902a"></script>
-    <script src="../js/generated/photo-colors.js?v=20261006a"></script>
-    <script src="../js/imageService.js?v=20261125a"></script>
-    <script src="../js/customCalendar.js?v=20260902a"></script>
-    <script src="../js/adminUpload.js?v=20261125a"></script>
+    <script src="../js/generated/photo-colors.js?v=20261211a"></script>
+    <script src="../js/imageService.js?v=20261211a"></script>
+    <script src="../js/customCalendar.js?v=20261211a"></script>
+    <script src="../js/adminReorder.js?v=20261211a"></script>
+    <script src="../js/adminUpload.js?v=20261211a"></script>
 </body>
 </html>

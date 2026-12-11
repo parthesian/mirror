@@ -8,6 +8,7 @@ import {
     createPhoto,
     deletePhoto,
     listAdminPhotos,
+    reorderPhotos,
     updatePhoto,
 } from './adminRoutes.js';
 import type { AppEnv } from './env.js';
@@ -111,6 +112,12 @@ app.all(
     allow({
         GET: adminHandler('Failed to manage photos.', listAdminPhotos),
         POST: adminHandler('Failed to manage photos.', createPhoto),
+    }),
+);
+app.all(
+    '/admin/photos/order',
+    allow({
+        PATCH: adminHandler('Failed to save photo order.', reorderPhotos),
     }),
 );
 app.all(

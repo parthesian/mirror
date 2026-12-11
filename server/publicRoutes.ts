@@ -35,13 +35,19 @@ export async function listPhotos(c: AppContext): Promise<Response> {
         .select({
             id: photos.id,
             takenAt: photos.takenAt,
+            sortOrder: photos.sortOrder,
             uploadedAt: photos.uploadedAt,
             width: photos.width,
             height: photos.height,
         })
         .from(photos)
         .where(where)
-        .orderBy(desc(photos.takenAt), desc(photos.uploadedAt), desc(photos.id))
+        .orderBy(
+            desc(photos.takenAt),
+            desc(photos.sortOrder),
+            desc(photos.uploadedAt),
+            desc(photos.id),
+        )
         .limit(read.query.limit + 1);
 
     const hasMore = rows.length > read.query.limit;
@@ -133,7 +139,12 @@ export async function listGeo(c: AppContext): Promise<Response> {
         })
         .from(photos)
         .where(sql`${photos.latitude} IS NOT NULL AND ${photos.longitude} IS NOT NULL`)
-        .orderBy(asc(photos.takenAt), asc(photos.uploadedAt), asc(photos.id));
+        .orderBy(
+            asc(photos.takenAt),
+            asc(photos.sortOrder),
+            asc(photos.uploadedAt),
+            asc(photos.id),
+        );
 
     cache(c, 'public, s-maxage=600, max-age=120');
     return c.json({

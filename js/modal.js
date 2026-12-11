@@ -1011,16 +1011,7 @@ class Modal {
             return;
         }
 
-        // Parse timestamp if provided
-        let timestamp = null;
-        if (timestampValue) {
-            const date = new Date(timestampValue);
-            timestamp = {
-                day: date.getDate(),
-                month: date.getMonth() + 1, // JavaScript months are 0-indexed
-                year: date.getFullYear()
-            };
-        }
+        const timestamp = timestampValue || null;
 
         try {
             // Show progress
