@@ -299,12 +299,43 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
         fire('touchstart', [{ id: 4, x: x - 40, y }, { id: 5, x: x + 40, y }]);
         fire('touchmove', [{ id: 4, x: x - 80, y }, { id: 5, x: x + 80, y }]);
         const pinched = image.style.transform;
-        return { tapped, afterSwipe, pinched, id, still };
-    })()`)) as { tapped: string; afterSwipe: string; pinched: string; id: string; still: string };
+        const container = document.querySelector('.modal-image-container');
+        const info = document.querySelector('.modal-info');
+        const globeFrame = document.querySelector('.modal-globe-frame');
+        const globeBox = globeFrame.getBoundingClientRect();
+        const hitAtGlobe = document.elementFromPoint(
+            globeBox.left + globeBox.width / 2,
+            globeBox.top + globeBox.height / 2,
+        )?.id;
+        return {
+            tapped,
+            afterSwipe,
+            pinched,
+            id,
+            still,
+            containerZ: Number(getComputedStyle(container).zIndex),
+            infoZ: Number(getComputedStyle(info).zIndex),
+            globeIsolation: getComputedStyle(globeFrame).isolation,
+            hitAtGlobe,
+        };
+    })()`)) as {
+        tapped: string;
+        afterSwipe: string;
+        pinched: string;
+        id: string;
+        still: string;
+        containerZ: number;
+        infoZ: number;
+        globeIsolation: string;
+        hitAtGlobe: string | undefined;
+    };
     expect(pinched.tapped).toContain('scale(2.5)');
     expect(pinched.afterSwipe).toContain('scale(2.5)');
     expect(pinched.pinched).toContain('scale(4)');
     expect(pinched.still).toBe(pinched.id);
+    expect(pinched.globeIsolation).toBe('isolate');
+    expect(pinched.containerZ).toBeGreaterThan(pinched.infoZ);
+    expect(pinched.hitAtGlobe).toBe('modal-image');
     await context.close();
 });
 

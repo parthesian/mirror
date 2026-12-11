@@ -898,6 +898,8 @@ body.exposure-1 .scroll-loading p {
 }
 
 .modal-info {
+    position: relative;
+    z-index: 1;
     width: clamp(280px, 25vw, 380px);
     flex-shrink: 0;
     display: flex;

@@ -228,6 +228,7 @@ body.exposure-1 .pop-surface {
 .pop-globe {
     --pop-globe-lit: conic-gradient(from 45deg, #000, rgba(0, 0, 0, 0.55) 60deg, transparent 140deg, transparent 220deg, rgba(0, 0, 0, 0.55) 300deg, #000);
     position: relative;
+    isolation: isolate;
     flex: 0 0 auto;
     width: var(--pop-globe-size);
     height: var(--pop-globe-size);
