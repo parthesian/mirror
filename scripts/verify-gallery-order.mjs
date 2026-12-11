@@ -378,6 +378,9 @@ const iconSprite = fs.readFileSync(path.join(repoRoot, 'public/icons/lucide.svg'
 for (const icon of Object.values(Modal.CAMERA_ICONS)) {
     assert(iconSprite.includes(`<symbol id="${icon}"`), `icon sprite defines the ${icon} camera glyph`);
 }
+for (const earth of ['public/earth_atmos_512.webp', 'public/earth_atmos_2048.webp']) {
+    assert(fs.existsSync(path.join(repoRoot, earth)), `earth texture ${earth} exists`);
+}
 const adminHtml = fs.readFileSync(path.join(repoRoot, 'admin/index.html'), 'utf8');
 for (const [page, html] of [['public', indexHtml], ['admin', adminHtml]]) {
     const popup = html.indexOf('popup.css');
