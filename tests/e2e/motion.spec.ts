@@ -307,3 +307,65 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
     expect(pinched.still).toBe(pinched.id);
     await context.close();
 });
+
+test('mobile globe stays centered across metadata line counts and exposures reuse site surfaces', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    const cases = [
+        { country: 'Turkey', timestamp: '2026-10-11', camera: '', film: '' },
+        { country: 'Portugal', timestamp: '2026-10-03', camera: 'Canon EOS 80D', film: '' },
+        {
+            country: 'USA',
+            timestamp: '2026-12-06',
+            camera: 'Rolleicord Vb White Face',
+            film: 'Kodak Ektacolor Pro 400',
+        },
+    ];
+
+    for (const meta of cases) {
+        const result = (await page.evaluate(`(async (meta) => {
+            const svc = window.app.imageService;
+            const id = svc.images[0].id;
+            await svc.ensurePhotoDetail(id);
+            const image = svc.getImageById(id);
+            Object.assign(image, { location: 'Lisbon', state: '', latitude: 38.72, longitude: -9.14 }, meta);
+            await window.app.modal.open(id);
+            const copy = document.querySelector('.modal-copy').getBoundingClientRect();
+            const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
+            const copyMid = copy.top + copy.height / 2;
+            const globeMid = globe.top + globe.height / 2;
+            return { delta: Math.abs(globeMid - copyMid) };
+        })(${JSON.stringify(meta)})`)) as { delta: number };
+        expect(result.delta).toBeLessThanOrEqual(2);
+    }
+
+    const surfaces = (await page.evaluate(`(() => {
+        const modal = document.getElementById('modal');
+        const read = (cls) => {
+            document.body.className = cls;
+            const style = getComputedStyle(modal);
+            return { bg: style.backgroundColor, color: style.color };
+        };
+        return {
+            dark: read('exposure--1'),
+            gray: read('exposure-0'),
+            white: read('exposure-1'),
+        };
+    })()`)) as {
+        dark: { bg: string; color: string };
+        gray: { bg: string; color: string };
+        white: { bg: string; color: string };
+    };
+    expect(surfaces.dark.bg).toBe('rgb(29, 20, 15)');
+    expect(surfaces.gray).toEqual({ bg: 'rgb(168, 168, 168)', color: 'rgb(51, 51, 51)' });
+    expect(surfaces.white).toEqual({ bg: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' });
+    await context.close();
+});
