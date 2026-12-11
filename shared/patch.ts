@@ -1,5 +1,7 @@
 import { parseColors, serializeColors } from './colors.js';
-import { type PhotoPatchInput, photoPatchSchema } from './schemas.js';
+import { normalizeCalendarDate } from './dates.js';
+import type { PhotoOrderUpdate } from './order.js';
+import { type PhotoPatchInput, photoOrderPatchSchema, photoPatchSchema } from './schemas.js';
 
 export type PhotoPatch = {
     location?: string;
@@ -9,6 +11,7 @@ export type PhotoPatch = {
     camera?: string;
     film?: string;
     takenAt?: string;
+    sortOrder?: number;
     latitude?: number | null;
     longitude?: number | null;
     colors?: string;
@@ -16,29 +19,14 @@ export type PhotoPatch = {
 
 export type PatchRead = { ok: true; patch: PhotoPatch } | { ok: false; error: string };
 
+export type OrderPatchRead = { ok: true; items: PhotoOrderUpdate[] } | { ok: false; error: string };
+
 const TEXT_FIELDS = ['location', 'description', 'country', 'state', 'camera', 'film'] as const;
 
 type TextField = (typeof TEXT_FIELDS)[number];
 
 export function normalizeTakenAt(value: string): string | null {
-    const trimmed = value.trim();
-    if (!trimmed) {
-        return null;
-    }
-
-    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    const normalized = dateOnlyMatch ? `${trimmed}T12:00:00.000Z` : trimmed;
-    const timestamp = Date.parse(normalized);
-    if (!Number.isFinite(timestamp)) {
-        return null;
-    }
-
-    const isoTimestamp = new Date(timestamp).toISOString();
-    if (dateOnlyMatch && isoTimestamp.slice(0, 10) !== trimmed) {
-        return null;
-    }
-
-    return isoTimestamp;
+    return normalizeCalendarDate(value);
 }
 
 export function normalizeCoordinate(
@@ -84,11 +72,15 @@ export function preparePhotoPatch(payload: unknown): PatchRead {
     }
 
     if (input.takenAt !== undefined) {
-        const takenAt = normalizeTakenAt(input.takenAt);
+        const takenAt = normalizeCalendarDate(input.takenAt);
         if (!takenAt) {
             return { ok: false, error: 'A valid date is required.' };
         }
         patch.takenAt = takenAt;
+    }
+
+    if (input.sortOrder !== undefined) {
+        patch.sortOrder = input.sortOrder;
     }
 
     if (input.latitude !== undefined) {
@@ -116,4 +108,32 @@ export function preparePhotoPatch(payload: unknown): PatchRead {
     }
 
     return { ok: true, patch };
+}
+
+export function preparePhotoOrderPatch(payload: unknown): OrderPatchRead {
+    const parsed = photoOrderPatchSchema.safeParse(payload);
+    if (!parsed.success) {
+        return { ok: false, error: 'A valid list of photo order updates is required.' };
+    }
+
+    const seen = new Set<string>();
+    const items: PhotoOrderUpdate[] = [];
+    for (const entry of parsed.data.items) {
+        if (seen.has(entry.id)) {
+            return { ok: false, error: 'Duplicate photo ids are not allowed.' };
+        }
+        seen.add(entry.id);
+
+        if (entry.takenAt !== undefined) {
+            const takenAt = normalizeCalendarDate(entry.takenAt);
+            if (!takenAt) {
+                return { ok: false, error: 'A valid date is required.' };
+            }
+            items.push({ id: entry.id, sortOrder: entry.sortOrder, takenAt });
+        } else {
+            items.push({ id: entry.id, sortOrder: entry.sortOrder });
+        }
+    }
+
+    return { ok: true, items };
 }

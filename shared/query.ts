@@ -1,5 +1,6 @@
 import { isKnownColor } from './colors.js';
 import { decodeCursor, type PhotoCursor } from './cursor.js';
+import { normalizeCalendarDate } from './dates.js';
 import { type PhotoFilters, photoQuerySchema } from './schemas.js';
 
 const DEFAULT_LIMIT = 24;
@@ -55,8 +56,10 @@ export function readPhotoQuery(params: URLSearchParams): QueryRead {
     filters.location = (parsed.data.location ?? '').trim();
     filters.color = color && isKnownColor(color) ? color : '';
     filters.camera = (parsed.data.camera ?? '').trim();
-    filters.takenFrom = parsed.data.takenFrom ?? '';
-    filters.takenTo = parsed.data.takenTo ?? '';
+    const rawTakenFrom = (parsed.data.takenFrom ?? '').trim();
+    const rawTakenTo = (parsed.data.takenTo ?? '').trim();
+    filters.takenFrom = rawTakenFrom ? (normalizeCalendarDate(rawTakenFrom) ?? rawTakenFrom) : '';
+    filters.takenTo = rawTakenTo ? (normalizeCalendarDate(rawTakenTo) ?? rawTakenTo) : '';
 
     return {
         ok: true,

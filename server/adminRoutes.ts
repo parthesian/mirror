@@ -2,7 +2,8 @@ import { desc, eq, sql } from 'drizzle-orm';
 import jpeg from 'jpeg-js';
 import { extractColorsFromRgba, parseColors, serializeColors } from '../shared/colors.js';
 import { decodeCursor, encodeCursor } from '../shared/cursor.js';
-import { type PhotoPatch, preparePhotoPatch } from '../shared/patch.js';
+import { normalizeCalendarDate } from '../shared/dates.js';
+import { type PhotoPatch, preparePhotoOrderPatch, preparePhotoPatch } from '../shared/patch.js';
 import { parseLimit } from '../shared/query.js';
 import { buildThumbnailStorageKey, getExtensionFromType } from '../shared/urls.js';
 import { requireAdmin } from './access.js';
@@ -34,6 +35,16 @@ function photoId(c: AppContext): string | null {
 
 async function findPhoto(db: PhotoDb, id: string): Promise<PhotoRow | undefined> {
     return db.select().from(photos).where(eq(photos.id, id)).limit(1).get();
+}
+
+async function nextSortOrderForDate(db: PhotoDb, takenAt: string): Promise<number> {
+    const row = await db
+        .select({ maxSortOrder: sql<number | null>`MAX(${photos.sortOrder})` })
+        .from(photos)
+        .where(eq(photos.takenAt, takenAt))
+        .get();
+    const maxSortOrder = row?.maxSortOrder;
+    return maxSortOrder === null || maxSortOrder === undefined ? 0 : Number(maxSortOrder) + 1;
 }
 
 export async function adminSession(c: AppContext): Promise<Response> {
@@ -75,7 +86,12 @@ export async function listAdminPhotos(c: AppContext): Promise<Response> {
         .select()
         .from(photos)
         .where(where)
-        .orderBy(desc(photos.takenAt), desc(photos.uploadedAt), desc(photos.id))
+        .orderBy(
+            desc(photos.takenAt),
+            desc(photos.sortOrder),
+            desc(photos.uploadedAt),
+            desc(photos.id),
+        )
         .limit(limit + 1);
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
@@ -97,6 +113,7 @@ function patchValues(patch: PhotoPatch): Partial<typeof photos.$inferInsert> {
     if (patch.camera !== undefined) values.camera = patch.camera;
     if (patch.film !== undefined) values.film = patch.film;
     if (patch.takenAt !== undefined) values.takenAt = patch.takenAt;
+    if (patch.sortOrder !== undefined) values.sortOrder = patch.sortOrder;
     if (patch.latitude !== undefined) values.latitude = patch.latitude;
     if (patch.longitude !== undefined) values.longitude = patch.longitude;
     if (patch.colors !== undefined) values.colors = patch.colors;
@@ -131,7 +148,16 @@ export async function updatePhoto(c: AppContext): Promise<Response> {
         return fail(c, 'Photo not found.', 404);
     }
 
-    await db.update(photos).set(patchValues(prepared.patch)).where(eq(photos.id, id));
+    const values = patchValues(prepared.patch);
+    if (
+        prepared.patch.takenAt !== undefined &&
+        prepared.patch.takenAt !== existing.takenAt &&
+        prepared.patch.sortOrder === undefined
+    ) {
+        values.sortOrder = await nextSortOrderForDate(db, prepared.patch.takenAt);
+    }
+
+    await db.update(photos).set(values).where(eq(photos.id, id));
     const updated = await findPhoto(db, id);
     if (!updated) {
         return fail(c, 'Photo not found.', 404);
@@ -142,6 +168,52 @@ export async function updatePhoto(c: AppContext): Promise<Response> {
         success: true,
         message: 'Photo metadata saved.',
         photo: mapPhotoDetail(updated),
+    });
+}
+
+export async function reorderPhotos(c: AppContext): Promise<Response> {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) {
+        return auth.response;
+    }
+
+    let payload: unknown;
+    try {
+        payload = await c.req.json();
+    } catch {
+        return fail(c, 'A valid JSON body is required.', 400);
+    }
+
+    const prepared = preparePhotoOrderPatch(payload);
+    if (!prepared.ok) {
+        return fail(c, prepared.error, 400);
+    }
+
+    const db = createDb(c.env);
+    const statements = prepared.items.map((item) =>
+        db
+            .update(photos)
+            .set(
+                item.takenAt !== undefined
+                    ? { sortOrder: item.sortOrder, takenAt: item.takenAt }
+                    : { sortOrder: item.sortOrder },
+            )
+            .where(eq(photos.id, item.id)),
+    );
+    const [first, ...rest] = statements;
+    let updated = 0;
+    if (first) {
+        const results = await db.batch([first, ...rest]);
+        for (const result of results) {
+            updated += Number((result as { meta?: { changes?: number } })?.meta?.changes ?? 0);
+        }
+    }
+
+    noStore(c);
+    return c.json({
+        success: true,
+        updated,
+        message: 'Photo order saved.',
     });
 }
 
@@ -221,7 +293,10 @@ export async function createPhoto(c: AppContext): Promise<Response> {
     const extension = getExtensionFromType(contentType);
     const storageKey = `photos/${photoId}.${extension}`;
     const uploadedAt = new Date().toISOString();
-    const normalizedTakenAt = takenAt || uploadedAt;
+    const normalizedTakenAt = takenAt ? normalizeCalendarDate(takenAt) : uploadedAt.slice(0, 10);
+    if (!normalizedTakenAt) {
+        return fail(c, 'A valid date is required.', 400);
+    }
     const normalizedWidth = Number.isFinite(width) ? width : null;
     const normalizedHeight = Number.isFinite(height) ? height : null;
     const normalizedLatitude = Number.isFinite(latitude) ? latitude : null;
@@ -231,6 +306,8 @@ export async function createPhoto(c: AppContext): Promise<Response> {
         httpMetadata: { contentType },
     });
 
+    const db = createDb(c.env);
+    const sortOrder = await nextSortOrderForDate(db, normalizedTakenAt);
     const row: PhotoRow = {
         id: photoId,
         storageKey,
@@ -238,6 +315,7 @@ export async function createPhoto(c: AppContext): Promise<Response> {
         description,
         takenAt: normalizedTakenAt,
         uploadedAt,
+        sortOrder,
         width: normalizedWidth,
         height: normalizedHeight,
         latitude: normalizedLatitude,
@@ -248,7 +326,7 @@ export async function createPhoto(c: AppContext): Promise<Response> {
         film,
         colors,
     };
-    await createDb(c.env).insert(photos).values(row);
+    await db.insert(photos).values(row);
 
     return c.json(
         {
@@ -299,7 +377,12 @@ export async function backfillStatus(c: AppContext): Promise<Response> {
             .select({ id: photos.id })
             .from(photos)
             .where(sql`${photos.colors} IS NULL OR TRIM(${photos.colors}) = ''`)
-            .orderBy(desc(photos.takenAt), desc(photos.uploadedAt), desc(photos.id))
+            .orderBy(
+                desc(photos.takenAt),
+                desc(photos.sortOrder),
+                desc(photos.uploadedAt),
+                desc(photos.id),
+            )
             .limit(limit);
     }
 
@@ -342,7 +425,12 @@ export async function backfillColors(c: AppContext): Promise<Response> {
         .select({ id: photos.id })
         .from(photos)
         .where(force ? undefined : sql`${photos.colors} IS NULL OR TRIM(${photos.colors}) = ''`)
-        .orderBy(desc(photos.takenAt), desc(photos.uploadedAt), desc(photos.id))
+        .orderBy(
+            desc(photos.takenAt),
+            desc(photos.sortOrder),
+            desc(photos.uploadedAt),
+            desc(photos.id),
+        )
         .limit(limit);
 
     const processed: { id: string; colors: string[] }[] = [];

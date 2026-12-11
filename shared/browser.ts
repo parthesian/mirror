@@ -11,6 +11,21 @@ import {
     rgbToHsl,
     serializeColors,
 } from './colors.js';
+import { encodeCursor } from './cursor.js';
+import {
+    calendarDayNumber,
+    formatCalendarDate,
+    formatCalendarDateDisplay,
+    normalizeCalendarDate,
+    parseCalendarDate,
+    todayLocalCalendarDate,
+} from './dates.js';
+import {
+    comparePhotosChronoDesc,
+    computeOrderUpdates,
+    dateGroupPositions,
+    sortPhotosByDate,
+} from './order.js';
 
 const SAMPLE_EDGE = 80;
 
@@ -110,4 +125,21 @@ export const PhotoColors = {
     extractFromImage,
 };
 
-Object.assign(globalThis, { PhotoColors });
+export const PhotoDates = {
+    parseCalendarDate,
+    formatCalendarDate,
+    normalizeCalendarDate,
+    formatCalendarDateDisplay,
+    calendarDayNumber,
+    todayLocalCalendarDate,
+};
+
+export const PhotoOrder = {
+    comparePhotosChronoDesc,
+    sortPhotosByDate,
+    dateGroupPositions,
+    computeOrderUpdates,
+    encodeCursor,
+};
+
+Object.assign(globalThis, { PhotoColors, PhotoDates, PhotoOrder });

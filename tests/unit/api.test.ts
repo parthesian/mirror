@@ -70,15 +70,20 @@ function memoryBucket() {
     };
 }
 
-function bindEnv(): { env: Bindings; bucket: ReturnType<typeof memoryBucket> } {
-    const { d1 } = openTestDb();
+function bindEnv(): {
+    env: Bindings;
+    bucket: ReturnType<typeof memoryBucket>;
+    sqlite: ReturnType<typeof openTestDb>['sqlite'];
+    stats: ReturnType<typeof openTestDb>['stats'];
+} {
+    const { d1, sqlite, stats } = openTestDb();
     const bucket = memoryBucket();
     const env: Bindings = {
         PHOTO_DB: d1,
         PHOTO_BUCKET: bucket as unknown as Bindings['PHOTO_BUCKET'],
         ADMIN_EMAIL_ALLOWLIST: OWNER,
     };
-    return { env, bucket };
+    return { env, bucket, sqlite, stats };
 }
 
 function adminHeaders(): HeadersInit {
@@ -235,7 +240,7 @@ describe('photo API', () => {
             })
             .parse(await saved.json());
         expect(body.photo.location).toBe('Tokyo');
-        expect(body.photo.takenAt).toBe('2020-06-02T12:00:00.000Z');
+        expect(body.photo.takenAt).toBe('2020-06-02');
 
         const metadata = await app.request(`/api/photos/${id}/metadata`, {}, env);
         const detail = photoDetailSchema.parse(await metadata.json());
@@ -382,6 +387,193 @@ describe('photo API', () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+
+    it('stores plain calendar dates on upload and rejects invalid dates', async () => {
+        const { env } = bindEnv();
+        const plainId = await upload(env, {
+            location: 'Kyoto',
+            takenAt: '2025-08-29',
+            colors: '[]',
+        });
+        const isoId = await upload(env, {
+            location: 'Nara',
+            takenAt: '2025-08-29T00:00:00.000Z',
+            colors: '[]',
+        });
+
+        const plainDetail = photoDetailSchema.parse(
+            await (await app.request(`/api/photos/${plainId}/metadata`, {}, env)).json(),
+        );
+        const isoDetail = photoDetailSchema.parse(
+            await (await app.request(`/api/photos/${isoId}/metadata`, {}, env)).json(),
+        );
+        expect(plainDetail.takenAt).toBe('2025-08-29');
+        expect(isoDetail.takenAt).toBe('2025-08-29');
+
+        const badForm = new FormData();
+        badForm.set(
+            'photo',
+            new File([new Uint8Array([1, 2, 3])], 'photo.jpg', { type: 'image/jpeg' }),
+        );
+        badForm.set('location', 'Kyoto');
+        badForm.set('takenAt', '2025-02-30');
+        const rejected = await app.request(
+            '/api/admin/photos',
+            {
+                method: 'POST',
+                headers: adminHeaders(),
+                body: badForm,
+            },
+            env,
+        );
+        expect(rejected.status).toBe(400);
+    });
+
+    it('reorders same-day photos in one batched D1 write and preserves cursor pagination', async () => {
+        const { env, sqlite, stats } = bindEnv();
+        const morning = await upload(env, {
+            location: 'Kyoto Morning',
+            takenAt: '2025-08-29',
+            colors: '[]',
+        });
+        const noon = await upload(env, {
+            location: 'Kyoto Noon',
+            takenAt: '2025-08-29',
+            colors: '[]',
+        });
+        const sunset = await upload(env, {
+            location: 'Kyoto Sunset',
+            takenAt: '2025-08-29',
+            colors: '[]',
+        });
+
+        // Attach coordinates so we can verify /api/photos/geo ascending order too.
+        for (const [id, lat] of [
+            [morning, 35.0],
+            [noon, 35.1],
+            [sunset, 35.2],
+        ] as const) {
+            await app.request(
+                `/api/admin/photos/${id}`,
+                {
+                    method: 'PATCH',
+                    headers: { ...adminHeaders(), 'content-type': 'application/json' },
+                    body: JSON.stringify({ latitude: lat, longitude: 135.7 }),
+                },
+                env,
+            );
+        }
+
+        // Default order is newest upload first (sortOrder 2, 1, 0).
+        const initial = listSchema.parse(
+            await (await app.request('/api/photos?limit=10', {}, env)).json(),
+        );
+        expect(initial.photos.map((photo) => photo.id)).toEqual([sunset, noon, morning]);
+
+        // Reorder in one batched request: morning -> sunset -> noon.
+        const beforeBatch = stats.batchCalls;
+        const beforeRuns = stats.runCalls;
+        const reorder = await app.request(
+            '/api/admin/photos/order',
+            {
+                method: 'PATCH',
+                headers: { ...adminHeaders(), 'content-type': 'application/json' },
+                body: JSON.stringify({
+                    items: [
+                        { id: morning, sortOrder: 2 },
+                        { id: sunset, sortOrder: 1 },
+                        { id: noon, sortOrder: 0 },
+                    ],
+                }),
+            },
+            env,
+        );
+        expect(reorder.status).toBe(200);
+        expect(await reorder.json()).toEqual({
+            success: true,
+            updated: 3,
+            message: 'Photo order saved.',
+        });
+        expect(stats.batchCalls - beforeBatch).toBe(1);
+        expect(stats.runCalls - beforeRuns).toBe(0);
+
+        // Step through the public feed 1 item per page to verify cursor pagination respects sortOrder.
+        const pagedIds: string[] = [];
+        let cursor: string | null = null;
+        for (let step = 0; step < 5; step += 1) {
+            const url = cursor
+                ? `/api/photos?limit=1&cursor=${encodeURIComponent(cursor)}`
+                : '/api/photos?limit=1';
+            const page = listSchema.parse(await (await app.request(url, {}, env)).json());
+            pagedIds.push(...page.photos.map((photo) => photo.id));
+            cursor = page.nextCursor;
+            if (!page.hasMore) {
+                break;
+            }
+        }
+        expect(pagedIds).toEqual([morning, sunset, noon]);
+
+        // Geo route walks oldest-first (ascending sortOrder on the same date).
+        const geo = z
+            .object({ locations: z.array(z.object({ id: z.string() })) })
+            .parse(await (await app.request('/api/photos/geo', {}, env)).json());
+        expect(geo.locations.map((loc) => loc.id)).toEqual([noon, sunset, morning]);
+
+        // A subsequent upload on the same date gets max(sort_order) + 1 so it lands at the top.
+        const night = await upload(env, {
+            location: 'Kyoto Night',
+            takenAt: '2025-08-29',
+            colors: '[]',
+        });
+        const afterUpload = listSchema.parse(
+            await (await app.request('/api/photos?limit=10', {}, env)).json(),
+        );
+        expect(afterUpload.photos.map((photo) => photo.id)).toEqual([night, morning, sunset, noon]);
+
+        // Verify the covering index avoids temp B-tree sorting on the feed query.
+        const plan = sqlite
+            .prepare(
+                'EXPLAIN QUERY PLAN SELECT id, taken_at, sort_order, uploaded_at, width, height FROM photos ORDER BY taken_at DESC, sort_order DESC, uploaded_at DESC, id DESC LIMIT 25',
+            )
+            .all()
+            .map((row) => String(row.detail ?? ''))
+            .join(' ');
+        expect(plan).toContain('idx_photos_chronology_order');
+        expect(plan).not.toContain('TEMP B-TREE');
+
+        // Anonymous and invalid order requests are rejected.
+        expect(
+            (
+                await app.request(
+                    '/api/admin/photos/order',
+                    {
+                        method: 'PATCH',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({ items: [{ id: morning, sortOrder: 0 }] }),
+                    },
+                    env,
+                )
+            ).status,
+        ).toBe(401);
+        expect(
+            (
+                await app.request(
+                    '/api/admin/photos/order',
+                    {
+                        method: 'PATCH',
+                        headers: { ...adminHeaders(), 'content-type': 'application/json' },
+                        body: JSON.stringify({
+                            items: [
+                                { id: morning, sortOrder: 1 },
+                                { id: morning, sortOrder: 0 },
+                            ],
+                        }),
+                    },
+                    env,
+                )
+            ).status,
+        ).toBe(400);
     });
 });
 
