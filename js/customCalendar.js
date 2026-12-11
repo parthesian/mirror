@@ -22,12 +22,27 @@ class CustomCalendar {
     init() {
         this.createCalendar();
         this.bindEvents();
-        
-        // Parse existing value if present
+
         if (this.inputElement.value) {
-            this.selectedDate = new Date(this.inputElement.value);
-            this.currentDate = new Date(this.selectedDate);
+            const initialDate = this.parseLocalCalendarDate(this.inputElement.value);
+            if (initialDate) {
+                this.selectedDate = initialDate;
+                this.currentDate = new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
+                this.renderCalendar();
+            }
         }
+    }
+
+    parseLocalCalendarDate(value) {
+        const parsed = window.PhotoDates?.parseCalendarDate(value);
+        if (parsed) {
+            return new Date(parsed.year, parsed.month - 1, parsed.day);
+        }
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || '').trim());
+        if (!match) {
+            return null;
+        }
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
     }
     
     createCalendar() {
@@ -75,14 +90,13 @@ class CustomCalendar {
             }, 100);
         });
         
-        // Calendar navigation
         this.calendarElement.querySelector('.prev-month').addEventListener('click', () => {
-            this.currentDate.setMonth(this.currentDate.getMonth() - 1);
+            this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() - 1, 1);
             this.renderCalendar();
         });
-        
+
         this.calendarElement.querySelector('.next-month').addEventListener('click', () => {
-            this.currentDate.setMonth(this.currentDate.getMonth() + 1);
+            this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() + 1, 1);
             this.renderCalendar();
         });
         
@@ -156,31 +170,30 @@ class CustomCalendar {
     }
     
     selectDate(day) {
-        this.selectedDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth(), day);
-        
-        // Format date as YYYY-MM-DD for input value
-        const formattedDate = this.selectedDate.toISOString().split('T')[0];
+        const year = this.currentDate.getFullYear();
+        const month = this.currentDate.getMonth() + 1;
+        this.selectedDate = new Date(year, month - 1, day);
+
+        const formattedDate = window.PhotoDates
+            ? window.PhotoDates.formatCalendarDate(year, month, day)
+            : `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         this.inputElement.value = formattedDate;
-        
+
         this.inputElement.dispatchEvent(new Event('input', { bubbles: true }));
         this.inputElement.dispatchEvent(new Event('change', { bubbles: true }));
-        
+
         this.renderCalendar();
         this.hide();
     }
-    
+
     updateFromInput() {
         const inputValue = this.inputElement.value;
         if (inputValue) {
-            try {
-                const newDate = new Date(inputValue + 'T00:00:00'); // Add time to avoid timezone issues
-                if (!isNaN(newDate.getTime())) {
-                    this.selectedDate = newDate;
-                    this.currentDate = new Date(newDate);
-                    this.renderCalendar();
-                }
-            } catch (e) {
-                // invalid date string, ignore
+            const newDate = this.parseLocalCalendarDate(inputValue);
+            if (newDate && !Number.isNaN(newDate.getTime())) {
+                this.selectedDate = newDate;
+                this.currentDate = new Date(newDate.getFullYear(), newDate.getMonth(), 1);
+                this.renderCalendar();
             }
         } else {
             this.selectedDate = null;

@@ -121,7 +121,21 @@ const LocationModel = {
     },
 
     groupTrips(locs) {
-        const sorted = [...locs].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+        const dayOf = (loc) => {
+            const day = globalThis.PhotoDates?.calendarDayNumber(loc?.takenAt);
+            if (day != null) {
+                return day;
+            }
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(loc?.takenAt || '').trim());
+            if (match) {
+                return Math.floor(
+                    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86400000
+                );
+            }
+            return Math.floor(new Date(loc?.takenAt).getTime() / 86400000);
+        };
+
+        const sorted = [...locs].sort((a, b) => dayOf(a) - dayOf(b));
         if (!sorted.length) {
             return [];
         }
@@ -130,8 +144,8 @@ const LocationModel = {
         let current = [sorted[0]];
 
         for (let i = 1; i < sorted.length; i++) {
-            const gap = new Date(sorted[i].takenAt) - new Date(sorted[i - 1].takenAt);
-            if (gap > 30 * 24 * 60 * 60 * 1000) {
+            const gapDays = dayOf(sorted[i]) - dayOf(sorted[i - 1]);
+            if (gapDays > 30) {
                 trips.push(current);
                 current = [];
             }
