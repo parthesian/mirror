@@ -20,6 +20,8 @@ class Modal {
         this.modalFilmName = document.getElementById('modal-film-name');
         this.globeContainer = document.getElementById('modal-globe');
         this.modalDetails = this.modal?.querySelector('.modal-details');
+        this.modalMetadata = this.modal?.querySelector('.modal-metadata');
+        this.modalGlobeFrame = this.modal?.querySelector('.modal-globe-frame');
         this.modalContent = this.modal?.querySelector('.modal-content');
         this.modalImageContainer = this.modal?.querySelector('.modal-image-container');
         
@@ -390,7 +392,19 @@ class Modal {
     }
 
     isVerticalModal() {
-        return Boolean(window.matchMedia?.('(max-width: 768px)')?.matches);
+        return Boolean(window.matchMedia?.('(max-width: 768px) and (orientation: portrait)')?.matches);
+    }
+
+    static computePortraitGlobeLayout({ metaHeight, titleGap, viewportWidth }) {
+        const maxSize = Math.round(Math.min(116, Math.max(96, viewportWidth * 0.27)));
+        const minSize = Math.round(Math.min(82, Math.max(72, viewportWidth * 0.19)));
+        if (!(metaHeight > 0)) {
+            return { size: minSize, marginBlock: 0 };
+        }
+        const size = Math.round(Math.min(maxSize, Math.max(minSize, metaHeight + 22)));
+        const overhang = Math.max(0, (size - metaHeight) / 2);
+        const pull = Math.min(overhang, Math.max(0, titleGap - 6));
+        return { size, marginBlock: -Math.round(pull) };
     }
 
     prefersReducedMotion() {
@@ -642,6 +656,23 @@ class Modal {
      * without an inline one, so the globe keeps an explicit 100%.
      */
     syncModalGlobeSize() {
+        const frame = this.modalGlobeFrame;
+        if (frame) {
+            if (this.isVerticalModal() && this.modalMetadata && this.modalDetails) {
+                const metaHeight = this.modalMetadata.getBoundingClientRect().height;
+                const titleGap = parseFloat(getComputedStyle(this.modalDetails).rowGap) || 22;
+                const { size, marginBlock } = Modal.computePortraitGlobeLayout({
+                    metaHeight,
+                    titleGap,
+                    viewportWidth: window.innerWidth
+                });
+                frame.style.setProperty('--pop-globe-size', `${size}px`);
+                frame.style.marginBlock = `${marginBlock}px`;
+            } else {
+                frame.style.removeProperty('--pop-globe-size');
+                frame.style.marginBlock = '';
+            }
+        }
         const globe = this.globeContainer;
         if (!globe || globe.classList.contains('hidden')) {
             return;

@@ -78,9 +78,9 @@ body {
 
 /* Semantic ink/line tokens per exposure. Chrome reads these instead of
    restating hex values for every control at every exposure step. */
-body.exposure--1 { --ink: #ffffff; --ink-dim: #cccccc; --ink-soft: #999999; --line: #666666; --surface: rgba(12, 12, 12, 0.74); --surface-solid: #0b0b0b; --on-ink: #0b0b0b; }
-body.exposure-0 { --ink: #333333; --ink-dim: #666666; --ink-soft: #808080; --line: #999999; --surface: rgba(236, 236, 236, 0.70); --surface-solid: #cfcfcf; --on-ink: #f2f2f2; }
-body.exposure-1 { --ink: #000000; --ink-dim: #666666; --ink-soft: #888888; --line: #dddddd; --surface: rgba(255, 255, 255, 0.78); --surface-solid: #f7f7f7; --on-ink: #ffffff; }
+body.exposure--1 { --bg: #000000; --ink: #ffffff; --ink-dim: #cccccc; --ink-soft: #999999; --line: #666666; --surface: rgba(12, 12, 12, 0.74); --surface-solid: #0b0b0b; --on-ink: #0b0b0b; }
+body.exposure-0 { --bg: #a8a8a8; --ink: #333333; --ink-dim: #666666; --ink-soft: #808080; --line: #999999; --surface: rgba(236, 236, 236, 0.70); --surface-solid: #cfcfcf; --on-ink: #f2f2f2; }
+body.exposure-1 { --bg: #ffffff; --ink: #000000; --ink-dim: #666666; --ink-soft: #888888; --line: #dddddd; --surface: rgba(255, 255, 255, 0.78); --surface-solid: #f7f7f7; --on-ink: #ffffff; }
 
 /* Header styles */
 .header {
@@ -163,9 +163,12 @@ body.exposure-1 { --ink: #000000; --ink-dim: #666666; --ink-soft: #888888; --lin
 }
 
 /* Exposure Theme Classes */
-body.exposure--1 { background-color: #000000; color: #ffffff; }
-body.exposure-0 { background-color: #a8a8a8; color: #333333; }
-body.exposure-1 { background-color: #ffffff; color: #000000; }
+body.exposure--1,
+body.exposure-0,
+body.exposure-1 {
+    background-color: var(--bg);
+    color: var(--ink);
+}
 
 .header {
     background-color: transparent;
@@ -890,7 +893,7 @@ body.exposure-1 .scroll-loading p {
 
 /* Reserved frame while neither the thumbnail nor the full photo is ready. */
 #modal-image.is-placeholder {
-    background: rgba(var(--pop-rim), 0.05);
+    background: color-mix(in srgb, currentColor 6%, transparent);
     box-shadow: none;
 }
 
@@ -2254,7 +2257,7 @@ body.exposure-1 .btn-secondary {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px) and (orientation: portrait) {
     .modal-content {
         flex-direction: column;
         gap: 0;
@@ -2306,12 +2309,12 @@ body.exposure-1 .btn-secondary {
     }
 
     .modal-details {
-        gap: 1.45rem;
+        gap: 1.35rem;
     }
 
     .modal-facts {
         flex-direction: row;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
         gap: var(--pop-space-3);
     }
@@ -2323,8 +2326,43 @@ body.exposure-1 .btn-secondary {
     }
 
     .modal-globe-frame {
-        --pop-globe-size: clamp(88px, 26vw, 124px);
+        --pop-globe-size: clamp(74px, 24vw, 112px);
         margin-right: 0.35rem;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    .modal-content {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(1.4rem, 3.5vw, 2.75rem);
+        padding: 1rem max(1.25rem, env(safe-area-inset-right, 0px)) 1rem max(1.25rem, env(safe-area-inset-left, 0px));
+        overflow-y: auto;
+    }
+
+    #modal-image {
+        max-height: calc(100dvh - 2rem);
+    }
+
+    .modal-info {
+        width: clamp(195px, 30vw, 275px);
+        --pop-title-size: clamp(1.2rem, 4.4vh, 1.55rem);
+        --pop-label-size: clamp(0.58rem, 1.9vh, 0.68rem);
+        --pop-label-track: 0.16em;
+        --pop-globe-size: clamp(78px, 26vh, 114px);
+    }
+
+    .modal-details {
+        gap: clamp(0.65rem, 2.4vh, 1.05rem);
+    }
+
+    .modal-facts {
+        gap: clamp(0.85rem, 3.4vh, 1.45rem);
+    }
+
+    .modal-facts .pop-facts {
+        gap: clamp(0.3rem, 1.1vh, 0.45rem);
     }
 }
 

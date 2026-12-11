@@ -358,6 +358,15 @@ assert(Modal.isPageZoomed({ visualViewport: { scale: 1.6 } }) === true, 'pinch-z
 assert(Modal.isPageZoomed({ visualViewport: { scale: 1 } }) === false, 'an unzoomed page allows swipes');
 assert(Modal.isPageZoomed({}) === false, 'browsers without visualViewport keep swipes working');
 
+const portraitGlobe = (metaHeight) =>
+    Modal.computePortraitGlobeLayout({ metaHeight, titleGap: 22, viewportWidth: 390 });
+const g2 = portraitGlobe(41);
+const g3 = portraitGlobe(67);
+const g4 = portraitGlobe(92);
+assert(g2.size < g3.size && g3.size < g4.size, 'portrait globe size scales monotonically with metadata height');
+assert(g2.marginBlock <= 0 && Math.abs(g2.marginBlock) <= 16, 'portrait globe overhang stays clear of the title');
+assert(portraitGlobe(0).size === g2.size && portraitGlobe(0).marginBlock === 0, 'empty metadata keeps minimum globe size without pull');
+
 const gallerySrc = fs.readFileSync(path.join(repoRoot, 'js/gallery.js'), 'utf8');
 assert(gallerySrc.includes('beginSurfaceLock'), 'filter reloads lock the current gallery height');
 assert(gallerySrc.includes('settleIncomingCollection'), 'new collections wait for a stable masonry pass');
