@@ -48,12 +48,16 @@ class CustomCalendar {
     createCalendar() {
         // Create calendar popup
         this.calendarElement = document.createElement('div');
-        this.calendarElement.className = 'custom-calendar';
+        this.calendarElement.className = 'custom-calendar pop-card';
         this.calendarElement.innerHTML = `
             <div class="calendar-header">
-                <button type="button" class="calendar-nav-btn prev-month">&lt;</button>
+                <button type="button" class="calendar-nav-btn pop-icon-btn prev-month" aria-label="Previous month">
+                    <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#chevron-left"/></svg>
+                </button>
                 <div class="calendar-month-year"></div>
-                <button type="button" class="calendar-nav-btn next-month">&gt;</button>
+                <button type="button" class="calendar-nav-btn pop-icon-btn next-month" aria-label="Next month">
+                    <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#chevron-right"/></svg>
+                </button>
             </div>
             <div class="calendar-weekdays"></div>
             <div class="calendar-days"></div>

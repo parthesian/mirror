@@ -341,10 +341,9 @@ assert(Gallery.defaultLayoutMode({ innerWidth: 1280 }) === 'grid', 'desktops def
 assert(Gallery.isMobileViewport({ innerWidth: 768 }) === true, '768px is still the compact breakpoint');
 assert(Gallery.isMobileViewport({ innerWidth: 769, innerHeight: 900 }) === false, 'a tall desktop is not compact');
 assert(Gallery.isMobileViewport({ innerWidth: 900, innerHeight: 400 }) === true, 'a short landscape is compact');
-assert(Modal.cameraIconKind('Rolleicord') === 'tlr', 'Rolleicord maps to the TLR icon');
-assert(Modal.cameraIconKind('Rolleicord Vb') === 'tlr', 'Rolleicord variants still use the TLR icon');
-assert(Modal.cameraIconKind('iPhone 15 Pro') === 'mobile', 'iPhone maps to the mobile icon');
-assert(Modal.cameraIconKind('Canon EOS R5') === 'dslr', 'other cameras keep the SLR icon');
+assert(Modal.cameraIcon('Rolleicord Vb') === 'camera', 'film cameras use the Lucide camera icon');
+assert(Modal.cameraIcon('iPhone 15 Pro') === 'smartphone', 'phones use the Lucide smartphone icon');
+assert(Modal.cameraIcon('Canon EOS R5') === 'camera', 'other cameras use the Lucide camera icon');
 
 const swipe = (overrides) => Modal.classifyTouchGesture({ onImage: true, viewportWidth: 390, duration: 180, ...overrides });
 assert(swipe({ dx: -90, dy: 6 }) === 'next', 'a quick left flick on the photo goes to the next photo');
@@ -371,7 +370,14 @@ assert(indexHtml.includes('js/generated/photo-colors.js'), 'public page loads th
 assert(indexHtml.includes('js/mockPhotos.js'), 'public page can install the opt-in mock catalog');
 assert(indexHtml.includes('js/galleryTransition.js'), 'public page loads the settle helper');
 assert(indexHtml.includes('js/overlayBackStack.js'), 'public page loads the same-URL overlay back stack');
-assert(indexHtml.includes('modal-camera-icon-tlr'), 'photo modal includes the TLR camera glyph');
+for (const icon of ['map-pin', 'calendar', 'camera', 'film']) {
+    assert(indexHtml.includes(`/icons/lucide.svg#${icon}`), `photo modal draws the ${icon} fact from the Lucide sprite`);
+}
+const adminHtml = fs.readFileSync(path.join(repoRoot, 'admin/index.html'), 'utf8');
+for (const [page, html] of [['public', indexHtml], ['admin', adminHtml]]) {
+    const popup = html.indexOf('popup.css');
+    assert(popup > 0 && popup < html.indexOf('styles.css'), `${page} page loads popup tokens before page styles`);
+}
 const indexCss = fs.readFileSync(path.join(repoRoot, 'styles.css'), 'utf8');
 const compactQuery = classSandbox.window.GalleryLayout.COMPACT_QUERY;
 const desktopQuery = classSandbox.window.GalleryLayout.DESKTOP_QUERY;
@@ -380,7 +386,6 @@ const compactPreludes = mediaPreludes.filter((prelude) => prelude.includes('max-
 const desktopPreludes = mediaPreludes.filter((prelude) => prelude.includes('min-height: 501px'));
 assert(compactPreludes.length > 0 && compactPreludes.every((prelude) => prelude === `@media ${compactQuery}`), 'compact media queries use the shared predicate');
 assert(desktopPreludes.length > 0 && desktopPreludes.every((prelude) => prelude === `@media ${desktopQuery}`), 'non-compact media queries use the shared predicate');
-assert(indexCss.includes('.modal-camera-row.is-tlr .modal-camera-icon-wrap'), 'TLR camera row pulls the narrower glyph back to the name');
 
 const modalSrc = fs.readFileSync(path.join(repoRoot, 'js/modal.js'), 'utf8');
 assert(modalSrc.includes("backStack?.claim('photo'"), 'photo viewer claims a same-URL history entry');

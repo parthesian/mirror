@@ -452,8 +452,8 @@ class AdminUploadPage {
         this.confirmTitle.textContent = title;
         this.confirmMessage.textContent = message;
         this.confirmAcceptBtn.textContent = confirmLabel;
-        this.confirmAcceptBtn.classList.toggle('btn-danger', danger);
-        this.confirmAcceptBtn.classList.toggle('btn-primary', !danger);
+        this.confirmAcceptBtn.classList.toggle('pop-btn--danger', danger);
+        this.confirmAcceptBtn.classList.toggle('pop-btn--primary', !danger);
         this.confirmDialog.classList.remove('hidden');
         this.confirmDialog.setAttribute('aria-hidden', 'false');
         this.confirmPreviousFocus = document.activeElement;
