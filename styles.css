@@ -1840,6 +1840,49 @@ body.exposure-1 .btn-secondary {
     opacity: 0.78;
 }
 
+.admin-order-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    margin-bottom: 0.85rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(14px);
+}
+
+.admin-order-toolbar-group,
+.admin-order-toolbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.admin-order-btn {
+    padding: 0.48rem 0.85rem !important;
+    font-size: 0.74rem !important;
+    min-height: 34px;
+}
+
+.admin-order-hint {
+    font-size: 0.75rem;
+    opacity: 0.74;
+}
+
+.admin-order-pending-status {
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(51, 51, 51, 0.12);
+    border: 1px solid rgba(51, 51, 51, 0.2);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
 .admin-color-swatches {
     display: flex;
     gap: 3px;
@@ -1882,6 +1925,7 @@ body.exposure-1 .btn-secondary {
     table-layout: fixed;
 }
 
+.admin-col-order { width: 88px; }
 .admin-col-photo { width: 72px; }
 .admin-col-date { width: 128px; }
 .admin-col-location { width: 150px; }
@@ -1926,6 +1970,118 @@ body.exposure-1 .btn-secondary {
 
 .admin-metadata-table tr.is-dirty td {
     background: rgba(255, 255, 255, 0.18);
+}
+
+.admin-metadata-table tr.is-date-group-start td {
+    border-top: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.admin-metadata-table tr.is-same-day-group td:first-child {
+    box-shadow: inset 3px 0 0 rgba(51, 51, 51, 0.34);
+}
+
+.admin-metadata-table tbody.is-reordering-rows {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.admin-metadata-table tbody.is-reordering-rows tr:not(.is-reorder-group) {
+    opacity: 0.42;
+}
+
+.admin-metadata-table tr.is-reorder-group td {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.admin-metadata-table tr.is-dragging td {
+    background: rgba(255, 255, 255, 0.44);
+    box-shadow:
+        inset 0 1px 0 rgba(51, 51, 51, 0.28),
+        inset 0 -1px 0 rgba(51, 51, 51, 0.28);
+}
+
+.admin-order-cell {
+    width: 88px;
+    max-width: 88px;
+}
+
+.admin-order-controls {
+    display: grid;
+    grid-template-columns: 28px 24px;
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 5px;
+}
+
+.admin-drag-handle,
+.admin-order-nudge {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.2);
+    color: inherit;
+    font: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.admin-drag-handle {
+    width: 28px;
+    height: 38px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.admin-drag-handle:active:not(:disabled) {
+    cursor: grabbing;
+}
+
+.admin-order-nudges {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.admin-order-nudge {
+    width: 24px;
+    height: 18px;
+    font-size: 0.7rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.admin-drag-handle:hover:not(:disabled),
+.admin-order-nudge:hover:not(:disabled),
+.admin-drag-handle:focus-visible,
+.admin-order-nudge:focus-visible {
+    background: rgba(255, 255, 255, 0.42);
+    border-color: rgba(0, 0, 0, 0.24);
+    outline: none;
+}
+
+.admin-drag-handle:disabled,
+.admin-order-nudge:disabled {
+    opacity: 0.26;
+    cursor: default;
+}
+
+.admin-order-cell.is-single-day .admin-drag-handle,
+.admin-order-cell.is-single-day .admin-order-nudges {
+    opacity: 0.22;
+}
+
+.admin-order-badge {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.74;
 }
 
 .admin-metadata-table input,
@@ -2152,6 +2308,42 @@ body.exposure-1 .btn-secondary {
 
     .admin-table-wrap {
         max-height: min(65vh, 640px);
+    }
+
+    .admin-order-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.55rem;
+    }
+
+    .admin-order-toolbar-group,
+    .admin-order-toolbar-actions {
+        justify-content: space-between;
+    }
+
+    .admin-order-toolbar-actions .admin-order-btn {
+        flex: 1 1 auto;
+    }
+
+    .admin-col-order,
+    .admin-order-cell {
+        width: 92px;
+        max-width: 92px;
+    }
+
+    .admin-order-controls {
+        grid-template-columns: 32px 28px;
+    }
+
+    .admin-drag-handle {
+        width: 32px;
+        height: 44px;
+    }
+
+    .admin-order-nudge {
+        width: 28px;
+        height: 21px;
+        font-size: 0.78rem;
     }
 }
 
