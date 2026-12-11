@@ -341,9 +341,10 @@ assert(Gallery.defaultLayoutMode({ innerWidth: 1280 }) === 'grid', 'desktops def
 assert(Gallery.isMobileViewport({ innerWidth: 768 }) === true, '768px is still the compact breakpoint');
 assert(Gallery.isMobileViewport({ innerWidth: 769, innerHeight: 900 }) === false, 'a tall desktop is not compact');
 assert(Gallery.isMobileViewport({ innerWidth: 900, innerHeight: 400 }) === true, 'a short landscape is compact');
-assert(Modal.cameraIcon('Rolleicord Vb') === 'camera', 'film cameras use the Lucide camera icon');
-assert(Modal.cameraIcon('iPhone 15 Pro') === 'smartphone', 'phones use the Lucide smartphone icon');
-assert(Modal.cameraIcon('Canon EOS R5') === 'camera', 'other cameras use the Lucide camera icon');
+assert(Modal.cameraIconKind('Rolleicord') === 'tlr', 'Rolleicord maps to the TLR icon');
+assert(Modal.cameraIconKind('Rolleicord Vb') === 'tlr', 'Rolleicord variants still use the TLR icon');
+assert(Modal.cameraIconKind('iPhone 15 Pro') === 'mobile', 'iPhone maps to the mobile icon');
+assert(Modal.cameraIconKind('Canon EOS R5') === 'dslr', 'other cameras keep the SLR icon');
 
 const swipe = (overrides) => Modal.classifyTouchGesture({ onImage: true, viewportWidth: 390, duration: 180, ...overrides });
 assert(swipe({ dx: -90, dy: 6 }) === 'next', 'a quick left flick on the photo goes to the next photo');
@@ -372,6 +373,10 @@ assert(indexHtml.includes('js/galleryTransition.js'), 'public page loads the set
 assert(indexHtml.includes('js/overlayBackStack.js'), 'public page loads the same-URL overlay back stack');
 for (const icon of ['map-pin', 'calendar', 'camera', 'film']) {
     assert(indexHtml.includes(`/icons/lucide.svg#${icon}`), `photo modal draws the ${icon} fact from the Lucide sprite`);
+}
+const iconSprite = fs.readFileSync(path.join(repoRoot, 'public/icons/lucide.svg'), 'utf8');
+for (const icon of Object.values(Modal.CAMERA_ICONS)) {
+    assert(iconSprite.includes(`<symbol id="${icon}"`), `icon sprite defines the ${icon} camera glyph`);
 }
 const adminHtml = fs.readFileSync(path.join(repoRoot, 'admin/index.html'), 'utf8');
 for (const [page, html] of [['public', indexHtml], ['admin', adminHtml]]) {

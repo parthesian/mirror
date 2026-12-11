@@ -375,7 +375,7 @@ class Modal {
         Modal.fillFact(this.modalDateRow, this.modalTimestamp, this.imageService.formatTimestamp(image.timestamp));
         Modal.fillFact(this.modalCameraRow, this.modalCameraName, camera);
         Modal.fillFact(this.modalFilmRow, this.modalFilmName, String(image.film || '').trim());
-        this.modalCameraIcon?.setAttribute('href', `${Modal.ICON_SPRITE}#${Modal.cameraIcon(camera)}`);
+        this.modalCameraIcon?.setAttribute('href', `${Modal.ICON_SPRITE}#${Modal.CAMERA_ICONS[Modal.cameraIconKind(camera)]}`);
 
         this.modalDetails?.classList.remove('is-pending');
         this.syncModalGlobeSize();
@@ -1644,12 +1644,24 @@ class Modal {
     }
 
     /**
-     * Lucide symbol for a camera or device name.
      * @param {string} name - Camera or device name from metadata
-     * @returns {'smartphone'|'camera'}
+     * @returns {'tlr'|'mobile'|'dslr'}
      */
-    static cameraIcon(name) {
-        return Modal.isMobileCameraName(name) ? 'smartphone' : 'camera';
+    static cameraIconKind(name) {
+        if (Modal.isTlrCameraName(name)) return 'tlr';
+        if (Modal.isMobileCameraName(name)) return 'mobile';
+        return 'dslr';
+    }
+
+    /**
+     * Twin-lens reflex bodies get their own glyph.
+     * @param {string} name - Camera or device name from metadata
+     * @returns {boolean}
+     */
+    static isTlrCameraName(name) {
+        const n = (name || '').toLowerCase();
+        if (!n.trim()) return false;
+        return n.includes('rolleicord') || n.includes('rolleiflex') || /\btlr\b/.test(n);
     }
 
     /**
@@ -1672,6 +1684,8 @@ class Modal {
 }
 
 Modal.ICON_SPRITE = '/icons/lucide.svg';
+
+Modal.CAMERA_ICONS = { tlr: 'camera-tlr', mobile: 'smartphone', dslr: 'camera' };
 
 /** Transparent 1×1 GIF: a valid, instantly decoded "nothing" for the viewer. */
 Modal.BLANK_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
