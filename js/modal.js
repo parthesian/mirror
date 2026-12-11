@@ -10,17 +10,15 @@ class Modal {
         this.modalImage = document.getElementById('modal-image');
         this.modalError = document.getElementById('modal-error');
         this.modalLocation = document.getElementById('modal-location');
+        this.modalCountryRow = document.getElementById('modal-country-row');
         this.modalCountry = document.getElementById('modal-country');
+        this.modalDateRow = document.getElementById('modal-date-row');
+        this.modalTimestamp = document.getElementById('modal-timestamp');
         this.modalCameraRow = document.getElementById('modal-camera-row');
         this.modalCameraName = document.getElementById('modal-camera-name');
-        this.modalCameraIconDslr = document.getElementById('modal-camera-icon-dslr');
-        this.modalCameraIconMobile = document.getElementById('modal-camera-icon-mobile');
-        this.modalCameraIconTlr = document.getElementById('modal-camera-icon-tlr');
         this.modalFilmRow = document.getElementById('modal-film-row');
         this.modalFilmName = document.getElementById('modal-film-name');
-        this.modalTimestamp = document.getElementById('modal-timestamp');
         this.globeContainer = document.getElementById('modal-globe');
-        this.modalCopy = this.modal?.querySelector('.modal-copy');
         this.modalDetails = this.modal?.querySelector('.modal-details');
         this.modalContent = this.modal?.querySelector('.modal-content');
         this.modalImageContainer = this.modal?.querySelector('.modal-image-container');
@@ -370,33 +368,11 @@ class Modal {
 
     renderDetails(image) {
         this.modalImage.alt = image.description || 'Photo';
-        const place = this.formatLocationWithState(image);
-        this.modalLocation.textContent = place;
-        this.modalLocation.classList.toggle('hidden', !place);
-        this.modalTimestamp.textContent = this.imageService.formatTimestamp(image.timestamp);
-
-        const country = String(image.country || '').trim();
-        if (country && this.modalCountry) {
-            this.modalCountry.classList.remove('hidden');
-            this.modalCountry.textContent = country;
-        } else if (this.modalCountry) {
-            this.modalCountry.classList.add('hidden');
-            this.modalCountry.textContent = '';
-        }
-
-        const camera = (image.camera || '').trim();
-        if (camera && this.modalCameraRow && this.modalCameraName) {
-            this.modalCameraRow.classList.remove('hidden');
-            this.modalCameraName.textContent = camera;
-            this.applyCameraIcon(camera);
-        } else if (this.modalCameraRow) {
-            this.modalCameraRow.classList.add('hidden');
-            this.modalCameraRow.classList.remove('is-tlr');
-        }
-
-        const film = image.film || '';
-        this.modalFilmName.textContent = film;
-        this.modalFilmRow.classList.toggle('hidden', !film);
+        Modal.fillFact(this.modalLocation, this.modalLocation, this.formatLocationWithState(image));
+        Modal.fillFact(this.modalCountryRow, this.modalCountry, String(image.country || '').trim());
+        Modal.fillFact(this.modalDateRow, this.modalTimestamp, this.imageService.formatTimestamp(image.timestamp));
+        Modal.fillFact(this.modalCameraRow, this.modalCameraName, String(image.camera || '').trim());
+        Modal.fillFact(this.modalFilmRow, this.modalFilmName, String(image.film || '').trim());
 
         this.modalDetails?.classList.remove('is-pending');
         this.syncModalGlobeSize();
@@ -435,7 +411,6 @@ class Modal {
         }
         this.globeService?.pause?.(this.globeContainer);
         this.globeContainer.classList.add('hidden');
-        this.clearModalGlobeBox();
     }
 
     onViewportChange() {
@@ -507,13 +482,13 @@ class Modal {
     }
 
     /**
-     * Sit the photo around 65% of the way up the screen. Tall frames clamp
+     * Sit the photo around 70% of the way up the screen. Tall frames clamp
      * to the safe top so they are not cropped.
      */
     computePhotoOffset(photoHeight) {
         const { minOffset } = this.verticalPhotoMetrics();
         const padTop = parseFloat(getComputedStyle(this.modalContent).paddingTop) || 0;
-        const anchor = window.innerHeight * 0.35;
+        const anchor = window.innerHeight * 0.3;
         return Math.max(minOffset, Math.round(anchor - padTop - photoHeight / 2));
     }
 
@@ -663,56 +638,17 @@ class Modal {
     }
 
     /**
-     * Phone disc is a square beside the facts. The side is the copy height,
-     * capped at 30% of the current photo row. Desktop keeps the 160px rule.
-     * The explorer globe is a different element.
+     * CSS sizes the frame. GlobeService pins a pixel height on a container
+     * without an inline one, so the globe keeps an explicit 100%.
      */
     syncModalGlobeSize() {
         const globe = this.globeContainer;
-        const copy = this.modalCopy;
         if (!globe || globe.classList.contains('hidden')) {
             return;
         }
-
-        if (!this.isVerticalModal() || !copy) {
-            this.clearModalGlobeBox();
-        } else {
-            const info = this.modal?.querySelector('.modal-info');
-            const infoWidth = info ? info.clientWidth : 0;
-            const copyHeight = Math.round(copy.getBoundingClientRect().height);
-            if (copyHeight > 0 && infoWidth > 0) {
-                let size = Math.max(1, Math.round(Math.min(copyHeight, infoWidth * 0.3)));
-                this.setModalGlobeBox(size);
-                const used = Math.round(Math.min(globe.clientWidth, globe.clientHeight));
-                if (used > 0 && used < size) {
-                    size = used;
-                    this.setModalGlobeBox(size);
-                }
-            }
-        }
-
+        globe.style.width = '100%';
+        globe.style.height = '100%';
         this.globeService?.instances?.get(globe)?.onResize?.();
-    }
-
-    setModalGlobeBox(size) {
-        const globe = this.globeContainer;
-        if (!globe) return;
-        const px = `${size}px`;
-        globe.style.width = px;
-        globe.style.height = px;
-        globe.style.maxWidth = px;
-        globe.style.maxHeight = px;
-        globe.style.flex = `0 0 ${px}`;
-    }
-
-    clearModalGlobeBox() {
-        const globe = this.globeContainer;
-        if (!globe) return;
-        globe.style.width = '';
-        globe.style.height = '';
-        globe.style.maxWidth = '';
-        globe.style.maxHeight = '';
-        globe.style.flex = '';
     }
 
     /**
@@ -1694,67 +1630,14 @@ class Modal {
         }, { passive: true });
     }
 
-    applyCameraIcon(name) {
-        const kind = Modal.cameraIconKind(name);
-        if (this.modalCameraRow) {
-            this.modalCameraRow.classList.toggle('is-tlr', kind === 'tlr');
-        }
-        if (this.modalCameraIconDslr) {
-            this.modalCameraIconDslr.classList.toggle('hidden', kind !== 'dslr');
-        }
-        if (this.modalCameraIconMobile) {
-            this.modalCameraIconMobile.classList.toggle('hidden', kind !== 'mobile');
-        }
-        if (this.modalCameraIconTlr) {
-            this.modalCameraIconTlr.classList.toggle('hidden', kind !== 'tlr');
-        }
-    }
-
     /**
-     * Pick the camera glyph: Rolleicord uses the twin-lens mark, phones use
-     * the mobile mark, everything else uses the SLR body.
-     * @param {string} name - Camera or device name from metadata
-     * @returns {'tlr'|'mobile'|'dslr'}
+     * @param {HTMLElement | null} row - Element hidden when the value is absent
+     * @param {HTMLElement | null} field - Element that shows the value
+     * @param {string} value - Display text; empty hides the row
      */
-    static cameraIconKind(name) {
-        if (Modal.isTlrCameraName(name)) {
-            return 'tlr';
-        }
-        if (Modal.isMobileCameraName(name)) {
-            return 'mobile';
-        }
-        return 'dslr';
-    }
-
-    /**
-     * Twin-lens Rolleicord (and close family names) use the stacked-lens glyph.
-     * @param {string} name - Camera or device name from metadata
-     * @returns {boolean} Whether to show the TLR icon
-     */
-    static isTlrCameraName(name) {
-        const n = (name || '').toLowerCase();
-        if (!n.trim()) {
-            return false;
-        }
-        return n.includes('rolleicord') || n.includes('rolleiflex') || /\btlr\b/.test(n);
-    }
-
-    /**
-     * Heuristic for icon: common phone / tablet device strings use the mobile glyph.
-     * @param {string} name - Camera or device name from metadata
-     * @returns {boolean} Whether to show the mobile icon
-     */
-    static isMobileCameraName(name) {
-        const n = (name || '').toLowerCase();
-        if (!n.trim()) {
-            return false;
-        }
-        const mobileHints = [
-            'iphone', 'ipad', 'ipod', 'pixel', 'galaxy', 'samsung', 'oneplus', 'one plus', '1+', 'xiaomi', 'huawei', 'oppo',
-            'vivo', 'motorola', 'lg-', 'nokia', 'mobile', 'phone', 'android', 'sm-', 'rmx', 'redmi', 'honor',
-            'realme', 'nothing phone', 'asus_z'
-        ];
-        return mobileHints.some((h) => n.includes(h));
+    static fillFact(row, field, value) {
+        if (field) field.textContent = value;
+        row?.classList.toggle('hidden', !value);
     }
 }
 

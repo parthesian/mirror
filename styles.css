@@ -172,29 +172,14 @@ body.exposure-1 { background-color: #ffffff; color: #000000; }
 }
 
 /* Legacy controls that still live outside the rails. */
-.upload-btn,
-.close-btn {
+.upload-btn {
     color: var(--ink-dim, #666);
     border-color: var(--line, #999);
 }
 
-.upload-btn:hover,
-.close-btn:hover {
+.upload-btn:hover {
     color: var(--ink, #000);
     border-color: var(--ink, #000);
-}
-
-/* Modal background colors for different exposures */
-body.exposure--1 .modal {
-    background: rgba(0, 0, 0, 0.98);
-}
-
-body.exposure-0 .modal {
-    background: rgba(168, 168, 168, 0.98);
-}
-
-body.exposure-1 .modal {
-    background: rgba(255, 255, 255, 0.98);
 }
 
 /* Timeline exposure theme variants */
@@ -823,11 +808,10 @@ body.exposure-1 .scroll-loading p {
     font-weight: 300;
 }
 
-/* Modal styles - Fullscreen experience */
+/* Photo viewer. Colors, type, and the globe treatment come from popup.css. */
 .modal {
     position: fixed;
     inset: 0;
-    background: rgba(168, 168, 168, 0.98);
     z-index: 1000;
     display: flex;
     align-items: center;
@@ -854,38 +838,13 @@ body.exposure-1 .scroll-loading p {
 .modal-content {
     width: 100%;
     height: 100%;
-    background: transparent;
     position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 2rem;
-    padding: 2rem;
-}
-
-.close-btn {
-    position: absolute;
-    top: 2rem;
-    right: 2rem;
-    background: transparent;
-    color: #333;
-    border: 1px solid #666;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    font-size: 1.2rem;
-    cursor: pointer;
-    z-index: 1001;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.close-btn:hover {
-    background: rgba(0, 0, 0, 0.1);
-    border-color: #333;
+    gap: clamp(2.5rem, 4.5vw, 5.5rem);
+    padding: var(--pop-space-5) clamp(2rem, 5vw, 6rem);
 }
 
 .modal-image-container {
@@ -903,6 +862,7 @@ body.exposure-1 .scroll-loading p {
     max-width: 100%;
     max-height: 90vh;
     object-fit: contain;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     /* pan-y keeps a one-finger drag scrolling the sheet. Pinch-zoom is not
        listed, so the viewer can scale the photo without scaling the page. */
     touch-action: pan-y;
@@ -930,46 +890,25 @@ body.exposure-1 .scroll-loading p {
 
 /* Reserved frame while neither the thumbnail nor the full photo is ready. */
 #modal-image.is-placeholder {
-    background: rgba(0, 0, 0, 0.07);
+    background: rgba(var(--pop-rim), 0.05);
+    box-shadow: none;
 }
 
 .modal-info {
-    position: static;
-    width: 300px;
+    width: clamp(280px, 25vw, 380px);
     flex-shrink: 0;
-    color: var(--ink, #333);
-    padding: 2rem 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 1.25rem;
+    gap: var(--pop-space-3);
 }
 
 .modal-details {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1.65rem;
     min-width: 0;
     transition: opacity var(--dur-fast) var(--ease);
-}
-
-.modal-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    min-width: 0;
-}
-
-/* The place is the headline beside the photo. Captions are stored but not shown. */
-.modal-place {
-    font-size: 1.22rem;
-    font-weight: 300;
-    color: var(--ink, #333);
-    line-height: 1.35;
-    letter-spacing: 0.03em;
-    text-align: left;
-    max-width: 100%;
-    overflow-wrap: anywhere;
 }
 
 /* Hidden, not removed, so the panel keeps its box until the whole record
@@ -983,7 +922,7 @@ body.exposure-1 .scroll-loading p {
 .modal-error {
     font-size: 0.78rem;
     line-height: 1.35;
-    color: #e74c3c;
+    color: var(--pop-danger);
     overflow-wrap: anywhere;
 }
 
@@ -991,74 +930,12 @@ body.exposure-1 .scroll-loading p {
     display: none;
 }
 
-/* Quiet facts: no labels, no rules. Title and values share one left
-   edge and one line-height so the camera row does not sit tighter. */
-.modal-metadata {
+.modal-facts {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.32rem;
-    max-width: 100%;
-    font-size: 0.78rem;
-    line-height: 1.35;
-    color: var(--ink-dim, #666);
-}
-
-.metadata-item {
-    display: block;
-    max-width: 100%;
+    gap: 2.35rem;
     min-width: 0;
-    text-align: left;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-}
-
-.metadata-item:empty {
-    display: none;
-}
-
-.modal-camera-row,
-.modal-film-row {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.4rem;
-    max-width: 100%;
-    line-height: 1.35;
-}
-
-.modal-camera-row #modal-camera-name,
-.modal-film-row #modal-film-name {
-    min-width: 0;
-    text-align: left;
-    overflow-wrap: anywhere;
-    line-height: 1.35;
-}
-
-.modal-camera-icon-wrap,
-.modal-film-icon-wrap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 1em;
-    height: 1em;
-    color: var(--ink-soft, #888);
-}
-
-/* The TLR body is a narrower box than the SLR, so the same 1em
-   slot leaves extra air on the name side. Pull the wrap back so
-   the 0.4rem gap reads like the other glyphs. */
-.modal-camera-row.is-tlr .modal-camera-icon-wrap {
-    margin-inline-start: -0.22em;
-}
-
-.modal-camera-svg,
-.modal-film-svg {
-    display: block;
-    width: 1em;
-    height: 1em;
 }
 
 /* Error message */
@@ -2204,8 +2081,8 @@ body.exposure-1 .btn-secondary {
 .admin-confirm-panel {
     position: relative;
     z-index: 1;
-    width: min(420px, 100%);
-    padding: 1.4rem 1.45rem 1.3rem;
+    width: min(440px, 100%);
+    padding: var(--pop-space-4) var(--pop-space-4) var(--pop-space-3);
     border: 1px solid rgba(255, 255, 255, 0.28);
     border-radius: 18px;
     background: rgba(255, 255, 255, 0.86);
@@ -2216,23 +2093,33 @@ body.exposure-1 .btn-secondary {
 }
 
 .admin-confirm-panel h3 {
-    margin: 0 0 0.65rem;
-    font-size: 1.05rem;
-    font-weight: 400;
-    letter-spacing: 0.04em;
+    margin-bottom: var(--pop-space-2);
 }
 
 .admin-confirm-panel p {
-    margin: 0 0 1.2rem;
-    font-size: 0.88rem;
-    line-height: 1.5;
-    opacity: 0.82;
+    margin-bottom: var(--pop-space-4);
 }
 
 .admin-confirm-actions {
     display: flex;
     justify-content: flex-end;
     gap: 0.6rem;
+}
+
+@media (max-width: 480px) {
+    .admin-confirm {
+        align-items: flex-end;
+    }
+
+    .admin-confirm-panel {
+        --pop-control: 44px;
+        padding: var(--pop-space-3);
+    }
+
+    .admin-confirm-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
 }
 
 .admin-empty-state {
@@ -2368,33 +2255,27 @@ body.exposure-1 .btn-secondary {
 }
 
 @media (max-width: 768px) {
-    /* Mobile modal - proper vertical flow with scrolling */
     .modal-content {
         flex-direction: column;
-        gap: 0; /* Remove gap, use margins instead for better control */
-        padding: 1rem;
+        gap: 0;
+        padding: 0 1.15rem;
         /* Room under the last fact/globe so a short viewport can scroll
            past it instead of pinning chrome to the home-indicator. */
         padding-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px) + 64px);
-        height: 100%;
         overflow-y: auto;
         align-items: stretch;
         justify-content: flex-start;
-        /* Enable smooth scrolling on mobile */
         -webkit-overflow-scrolling: touch;
         scroll-behavior: smooth;
     }
-    
+
     .modal-image-container {
         max-width: 100%;
         height: auto;
-        flex: 0 0 auto; /* Don't grow or shrink, use natural size */
+        flex: 0 0 auto;
         margin-top: max(0.75rem, env(safe-area-inset-top, 0px));
-        margin-bottom: 1rem; /* Space below image */
     }
 
-    /* Portrait frames sit higher; shorter frames drop toward the
-       upper-third so the photo is closer to vertical center. */
     .modal-content.modal-photo-placed .modal-image-container {
         overflow: hidden;
     }
@@ -2406,7 +2287,6 @@ body.exposure-1 .btn-secondary {
 
     .modal-content.modal-photo-placed .modal-info {
         width: min(100%, var(--modal-photo-w, 100%));
-        max-width: 100%;
         margin-left: auto;
         margin-right: auto;
     }
@@ -2417,53 +2297,34 @@ body.exposure-1 .btn-secondary {
         width: auto;
         height: auto;
     }
-    
+
     .modal-info {
-        position: static;
         width: 100%;
-        max-width: 100%;
         margin: 0 auto;
-        padding: 0.35rem 0 2.25rem;
+        padding: 2.4rem 0 2.25rem;
         flex: 0 0 auto;
-        order: 2;
-        gap: 0.5rem;
-        min-height: auto;
     }
 
-    #modal .modal-details {
+    .modal-details {
+        gap: 1.45rem;
+    }
+
+    .modal-facts {
         flex-direction: row;
-        align-items: stretch;
-        gap: 0.85rem;
-        width: 100%;
-    }
-
-    #modal .modal-copy {
-        flex: 1 1 auto;
-        min-width: 0;
-        justify-content: center;
-    }
-
-    #modal .modal-metadata {
         align-items: flex-start;
-        font-size: 0.78rem;
-        padding-left: 0;
+        justify-content: space-between;
+        gap: var(--pop-space-3);
     }
 
-    #modal .metadata-item {
-        text-align: left;
+    .modal-facts .pop-facts {
+        flex: 1 1 auto;
+        gap: 0.6rem;
+        --pop-label-track: 0.2em;
     }
 
-    /* Square disc beside the facts. Stretch would keep a tall box after
-       max-width clamps the width. Scoped to the photo modal. */
-    #modal-globe:not(.hidden) {
-        flex: 0 0 auto;
-        align-self: center;
-        width: auto;
-        height: auto;
-        aspect-ratio: 1 / 1;
-        max-width: 30%;
-        max-height: 100%;
-        margin: 0;
+    .modal-globe-frame {
+        --pop-globe-size: clamp(88px, 26vw, 124px);
+        margin-right: 0.35rem;
     }
 }
 
@@ -2474,25 +2335,10 @@ body.exposure-1 .btn-secondary {
         gap: 10px;
     }
     
-    /* Mobile modal image adjustments */
     #modal-image {
-        max-width: 95vw;
         max-height: 62vh;
     }
-    
-    .modal-content {
-        padding: 0.5rem;
-        padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px) + 64px);
-    }
-    
-    .modal-image-container {
-        margin-bottom: 0.5rem;
-    }
-    
-    .modal-info {
-        padding: 0.5rem 0 2.25rem;
-    }
-    
+
     /* Mobile upload modal adjustments */
     .upload-modal-content {
         max-height: 98vh;
@@ -2561,34 +2407,24 @@ body.exposure-1 .btn-secondary {
     background: rgba(0, 0, 0, 0.05);
 }
 
-/* Globe container styles for modal */
 .globe-container {
     width: 160px;
     height: 160px;
-    margin: 0.5rem 0 0.75rem 0;
-    filter: grayscale(1) contrast(1.05) brightness(0.9);
-    border-radius: 50%; /* Make it circular */
-    overflow: hidden; /* hide canvas edges and ensure circular crop */
+    border-radius: 50%;
+    overflow: hidden;
     position: relative;
-    align-self: flex-end; /* Position in bottom-right of modal info panel */
-}
-
-#modal-globe {
-    align-self: flex-start;
 }
 
 #modal-globe:not(.hidden) {
     cursor: pointer;
 }
 
-/* Photo-modal globe stays with the facts on mobile; see #modal-globe. */
-
-/* Ensure canvas fills the container and maintains aspect ratio */
 .globe-container canvas {
     display: block;
     width: 100% !important;
     height: 100% !important;
-    object-fit: cover; /* Ensure full coverage within circular container */
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.05) brightness(0.9);
 }
 
 /* Custom Calendar Component Styles */
@@ -2628,10 +2464,8 @@ body.exposure-1 .btn-secondary {
 }
 
 .calendar-month-year {
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-size: 1.25rem;
     color: #333;
-    letter-spacing: 0.05em;
 }
 
 .calendar-nav-btn {
@@ -2650,6 +2484,10 @@ body.exposure-1 .btn-secondary {
     backdrop-filter: blur(10px);
 }
 
+.calendar-nav-btn .pop-icon {
+    --pop-icon-size: 0.95rem;
+}
+
 .calendar-nav-btn:hover {
     background: rgba(255, 255, 255, 0.3);
     transform: scale(1.05);
@@ -2664,12 +2502,13 @@ body.exposure-1 .btn-secondary {
 
 .calendar-weekday {
     text-align: center;
-    font-size: 0.7rem;
-    font-weight: 500;
+    font-family: var(--font-label);
+    font-size: 0.6rem;
+    font-weight: 400;
     color: #666;
     padding: 0.5rem 0;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--pop-label-track);
 }
 
 .calendar-days {
@@ -2683,6 +2522,7 @@ body.exposure-1 .btn-secondary {
     display: flex;
     align-items: center;
     justify-content: center;
+    font-family: var(--font-label);
     font-size: 0.8rem;
     cursor: pointer;
     border-radius: 6px;
@@ -2896,7 +2736,7 @@ input[type="date"]::-webkit-clear-button {
     }
     
     .calendar-month-year {
-        font-size: 0.85rem;
+        font-size: 1.15rem;
     }
     
     .calendar-nav-btn {
@@ -3100,59 +2940,8 @@ body.exposure-1 { --leak-opacity: 0.35; }
     pointer-events: auto;
 }
 
-.globe-explorer-toolbar .close-btn {
-    position: static;
-    top: auto;
-    right: auto;
-    margin: 0;
-}
-
-.globe-rotate-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
-    padding: 0;
-    flex-shrink: 0;
-    border-radius: 50%;
-    border: 1px solid currentColor;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    opacity: 0.72;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-.globe-explorer-toolbar .globe-rotate-btn,
-.globe-explorer-toolbar .close-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
-    line-height: 1;
-}
-
-.globe-explorer-toolbar .close-btn {
-    font-size: 1.2rem;
-}
-
-.globe-rotate-btn:hover {
-    opacity: 1;
-    transform: scale(1.04);
-}
-
-.globe-rotate-icon {
-    font-size: 0.92rem;
-    line-height: 1;
-}
-
-.globe-rotate-btn.paused .globe-rotate-icon {
+.globe-rotate-btn.paused .pop-icon {
     transform: rotate(45deg);
-    display: inline-block;
 }
 
 .globe-intersect-picker {
@@ -3172,8 +2961,8 @@ body.exposure-1 { --leak-opacity: 0.35; }
 
 .globe-intersect-picker-title {
     font-size: 0.6rem;
-    opacity: 0.62;
-    letter-spacing: 0.1em;
+    color: var(--pop-ink-soft);
+    letter-spacing: var(--pop-label-track);
     text-transform: uppercase;
     margin-bottom: 0.4rem;
 }
@@ -3200,14 +2989,15 @@ body.exposure-1 { --leak-opacity: 0.35; }
 }
 
 .globe-intersect-picker-label {
-    font-size: 0.74rem;
-    letter-spacing: 0.03em;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    letter-spacing: 0.01em;
 }
 
 .globe-intersect-picker-country {
     font-size: 0.6rem;
-    opacity: 0.62;
-    letter-spacing: 0.08em;
+    color: var(--pop-ink-soft);
+    letter-spacing: var(--pop-label-track);
     text-transform: uppercase;
 }
 
@@ -3236,72 +3026,35 @@ body.exposure-1 { --leak-opacity: 0.35; }
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     color: #f4f4f4;
-    padding: 0.95rem 1.1rem 1rem;
+    padding: var(--pop-space-3) var(--pop-space-3) 1.1rem;
     text-align: center;
 }
 
 .globe-pick-confirm-kind {
-    margin: 0 0 0.35rem;
-    font-size: 0.58rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    opacity: 0.55;
-}
-
-.globe-pick-confirm-title {
-    margin: 0;
-    font-family: 'Cormorant Garamond', 'Times New Roman', serif;
-    font-weight: 400;
-    font-size: 1.55rem;
-    letter-spacing: 0.04em;
-    line-height: 1.15;
+    margin: 0 0 0.4rem;
+    font-size: 0.62rem;
+    color: var(--pop-ink-soft);
 }
 
 .globe-pick-confirm-meta {
-    margin: 0.28rem 0 0;
-    font-size: 0.62rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.58;
+    margin: 0.35rem 0 0;
+    font-size: 0.64rem;
 }
 
 .globe-pick-confirm-copy {
-    margin: 0.55rem 0 0.9rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
+    margin: 0.6rem 0 var(--pop-space-3);
+    font-size: 0.8rem;
     text-transform: lowercase;
-    opacity: 0.68;
 }
 
 .globe-pick-confirm-actions {
     display: flex;
     justify-content: center;
-    gap: 0.55rem;
+    gap: 0.6rem;
 }
 
-.globe-pick-confirm-btn {
-    min-width: 5.5rem;
-    padding: 0.42rem 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: transparent;
-    color: inherit;
-    font-size: 0.62rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: opacity var(--dur-fast) var(--ease),
-                border-color var(--dur-fast) var(--ease),
-                background var(--dur-fast) var(--ease);
-}
-
-.globe-pick-confirm-btn:hover {
-    opacity: 1;
-    border-color: currentColor;
-}
-
-.globe-pick-confirm-btn-primary {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.55);
+.globe-pick-confirm-actions .pop-btn {
+    min-width: 6rem;
 }
 
 .globe-explorer.is-exiting {
@@ -3364,7 +3117,6 @@ body.exposure-1 { --leak-opacity: 0.35; }
     text-transform: lowercase;
 }
 
-/* Globe explorer exposure themes */
 body.exposure--1 .globe-explorer { background: rgba(0, 0, 0, 0.98); color: #ffffff; }
 body.exposure-0  .globe-explorer { background: rgba(168, 168, 168, 0.98); color: #333333; }
 body.exposure-1  .globe-explorer { background: rgba(255, 255, 255, 0.98); color: #000000; }
@@ -3883,18 +3635,7 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
         right: max(0.5rem, env(safe-area-inset-right, 0px));
         left: max(0.5rem, env(safe-area-inset-left, 0px));
         gap: 0.5rem;
-    }
-
-    .globe-explorer-toolbar .globe-rotate-btn,
-    .globe-explorer-toolbar .close-btn {
-        width: 44px;
-        height: 44px;
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .globe-explorer-toolbar .close-btn {
-        font-size: 1.1rem;
+        --pop-control: 44px;
     }
 
     .globe-intersect-picker {
@@ -3909,19 +3650,13 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
     .globe-pick-confirm {
         width: calc(100% - 1.5rem);
         bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    }
-
-    .globe-pick-confirm-btn {
-        min-height: 44px;
+        --pop-control: 44px;
     }
 }
 
 .app-init-error-backdrop {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    inset: 0;
     background: rgba(168, 168, 168, 0.8);
     z-index: 9998;
 }
@@ -3931,45 +3666,29 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
+    width: min(400px, calc(100% - 2rem));
+    padding: var(--pop-space-4);
     background: rgba(255, 255, 255, 0.95);
-    padding: 2rem;
-    border-radius: 4px;
+    color: #333;
     border: 1px solid #ccc;
+    border-radius: 4px;
     backdrop-filter: blur(10px);
     text-align: center;
-    max-width: 400px;
     z-index: 9999;
-    font-family: 'Helvetica Neue', Arial, sans-serif;
 }
 
 .app-init-error h3 {
-    color: #333;
-    margin-bottom: 1rem;
-    font-size: 1.1rem;
-    font-weight: 300;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    margin-bottom: var(--pop-space-2);
 }
 
 .app-init-error p {
-    margin-bottom: 1.5rem;
-    color: #666;
-    font-size: 0.9rem;
-    line-height: 1.4;
-    font-weight: 300;
+    margin-bottom: var(--pop-space-3);
 }
 
 .app-init-error button {
     background: #666;
-    color: white;
-    border: 1px solid #666;
-    padding: 0.75rem 1.5rem;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    font-family: 'Helvetica Neue', Arial, sans-serif;
-    letter-spacing: 0.02em;
-    transition: all 0.3s ease;
+    color: #ffffff;
+    border-color: #666;
 }
 
 .app-init-error button:hover {
@@ -3981,54 +3700,35 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
     position: fixed;
     top: 20px;
     right: 20px;
+    max-width: 340px;
+    padding: 0.85rem 0.85rem 0.85rem 1.1rem;
     background: rgba(255, 255, 255, 0.95);
     color: #333;
-    padding: 1rem 1.5rem;
-    border-radius: 4px;
     border: 1px solid #ccc;
+    border-radius: 4px;
     backdrop-filter: blur(10px);
     z-index: 10000;
-    max-width: 300px;
-    font-family: 'Helvetica Neue', Arial, sans-serif;
-    font-size: 0.9rem;
-    font-weight: 300;
 }
 
 .app-error-toast-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--pop-space-2);
 }
 
-.app-error-toast-icon {
+.app-error-toast-row > .pop-icon {
     color: #666;
-    font-size: 1rem;
 }
 
 .app-error-toast-text {
     flex: 1;
-    line-height: 1.4;
+    font-size: 0.85rem;
+    line-height: 1.45;
 }
 
 .app-error-toast-close {
-    background: transparent;
-    border: 1px solid #999;
-    color: #666;
-    cursor: pointer;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    font-size: 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s ease;
-    flex-shrink: 0;
-}
-
-.app-error-toast-close:hover {
-    border-color: #333;
-    color: #333;
+    --pop-control: 30px;
+    --pop-icon-size: 0.95rem;
 }
 
 @media (max-width: 480px) {

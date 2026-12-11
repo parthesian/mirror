@@ -7,8 +7,9 @@
     <link rel="icon" type="image/svg+xml" href="mirror.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20261125a">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="popup.css?v=20261211f">
+    <link rel="stylesheet" href="styles.css?v=20261211e">
     <script type="importmap">
     {
         "imports": {
@@ -68,22 +69,24 @@
     <div id="globe-explorer" class="globe-explorer hidden">
         <div class="globe-explorer-content">
             <div class="globe-explorer-toolbar" role="toolbar" aria-label="Globe controls">
-                <button id="globe-rotate-toggle" class="globe-rotate-btn" aria-label="Pause globe rotation" title="Pause rotation">
-                    <span class="globe-rotate-icon">⟳</span>
+                <button id="globe-rotate-toggle" class="globe-rotate-btn pop-icon-btn" aria-label="Pause globe rotation" title="Pause rotation">
+                    <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#rotate-cw"/></svg>
                 </button>
-                <button id="globe-explorer-close" class="close-btn" aria-label="Close globe explorer">&times;</button>
+                <button id="globe-explorer-close" class="pop-icon-btn" aria-label="Close globe explorer">
+                    <svg class="pop-icon" aria-hidden="true"><use href="/icons/lucide.svg#x"/></svg>
+                </button>
             </div>
             <div class="globe-explorer-scene" id="globe-explorer-scene"></div>
             <div id="globe-intersect-picker" class="globe-intersect-picker hidden" aria-label="Choose nearby location"></div>
             <div id="globe-pick-confirm" class="globe-pick-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="globe-pick-confirm-title">
                 <div class="globe-pick-confirm-card">
-                    <p class="globe-pick-confirm-kind" id="globe-pick-confirm-kind">COUNTRY</p>
-                    <h2 class="globe-pick-confirm-title" id="globe-pick-confirm-title"></h2>
-                    <p class="globe-pick-confirm-meta" id="globe-pick-confirm-meta" hidden></p>
-                    <p class="globe-pick-confirm-copy" id="globe-pick-confirm-copy">view photographs from this place</p>
+                    <p class="globe-pick-confirm-kind pop-label" id="globe-pick-confirm-kind">COUNTRY</p>
+                    <h2 class="globe-pick-confirm-title pop-heading" id="globe-pick-confirm-title"></h2>
+                    <p class="globe-pick-confirm-meta pop-label" id="globe-pick-confirm-meta" hidden></p>
+                    <p class="globe-pick-confirm-copy pop-body" id="globe-pick-confirm-copy">view photographs from this place</p>
                     <div class="globe-pick-confirm-actions">
-                        <button type="button" id="globe-pick-confirm-cancel" class="globe-pick-confirm-btn">back</button>
-                        <button type="button" id="globe-pick-confirm-apply" class="globe-pick-confirm-btn globe-pick-confirm-btn-primary">view</button>
+                        <button type="button" id="globe-pick-confirm-cancel" class="pop-btn">back</button>
+                        <button type="button" id="globe-pick-confirm-apply" class="pop-btn pop-btn--primary">view</button>
                     </div>
                 </div>
             </div>
@@ -94,7 +97,7 @@
     <div id="globe-preload-container" class="globe-container hidden" style="position: absolute; top: -9999px; left: -9999px; width: 160px; height: 160px;"></div>
 
     <!-- Modal for fullscreen view -->
-    <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1">
+    <div id="modal" class="modal pop-surface hidden" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1">
         <div class="modal-content">
             <div class="modal-image-container">
                 <img id="modal-image" alt="">
@@ -102,28 +105,18 @@
             <div class="modal-info">
                 <p id="modal-error" class="modal-error" role="alert"></p>
                 <div class="modal-details">
-                    <div class="modal-copy">
-                        <p id="modal-location" class="modal-place" aria-label="Place"></p>
-                        <div class="modal-metadata">
-                            <span id="modal-country" class="metadata-item hidden" aria-label="Country"></span>
-                            <span id="modal-timestamp" class="metadata-item" aria-label="Date"></span>
-                            <div id="modal-camera-row" class="modal-camera-row metadata-item hidden" aria-label="Camera">
-                                <span class="modal-camera-icon-wrap" aria-hidden="true">
-                                    <svg id="modal-camera-icon-dslr" class="modal-camera-svg" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 6 24 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                                    <svg id="modal-camera-icon-mobile" class="modal-camera-svg hidden" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                                    <svg id="modal-camera-icon-tlr" class="modal-camera-svg hidden" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 1 24 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2" ry="2"/><circle cx="12" cy="8.5" r="2.6"/><circle cx="12" cy="15.5" r="2.6"/></svg>
-                                </span>
-                                <span id="modal-camera-name"></span>
-                            </div>
-                            <div id="modal-film-row" class="modal-film-row metadata-item hidden" aria-label="Film">
-                                <span class="modal-film-icon-wrap" aria-hidden="true">
-                                    <svg class="modal-film-svg" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>
-                                </span>
-                                <span id="modal-film-name"></span>
-                            </div>
+                    <h2 id="modal-location" class="modal-place pop-title" aria-label="Place"></h2>
+                    <div class="modal-facts">
+                        <ul class="modal-metadata pop-facts">
+                            <li id="modal-country-row" class="pop-fact hidden"><span id="modal-country" class="pop-label" aria-label="Country"></span></li>
+                            <li id="modal-date-row" class="pop-fact hidden"><span id="modal-timestamp" class="pop-label" aria-label="Date"></span></li>
+                            <li id="modal-camera-row" class="pop-fact hidden"><span id="modal-camera-name" class="pop-label" aria-label="Camera"></span></li>
+                            <li id="modal-film-row" class="pop-fact hidden"><span id="modal-film-name" class="pop-label" aria-label="Film"></span></li>
+                        </ul>
+                        <div class="modal-globe-frame pop-globe">
+                            <div id="modal-globe" class="globe-container hidden"></div>
                         </div>
                     </div>
-                    <div id="modal-globe" class="globe-container hidden"></div>
                 </div>
             </div>
         </div>
@@ -132,12 +125,12 @@
     <script src="js/config.js?v=20260406e"></script>
     <script src="js/domSafe.js?v=20260907a"></script>
     <script src="js/galleryOrder.js?v=20260907a"></script>
-    <script src="js/threeLoader.js?v=20261113a"></script>
+    <script src="js/threeLoader.js?v=20261211d"></script>
     <script src="js/locationModel.js?v=20261211a"></script>
     <script src="js/globeGl.js?v=20261113b"></script>
     <script src="js/countryBoundaries.js?v=20261113a"></script>
     <script src="js/globeRoutes.js?v=20261113a"></script>
-    <script src="js/notifications.js?v=20260907a"></script>
+    <script src="js/notifications.js?v=20261211c"></script>
     <script src="js/uiAnimation.js?v=20260909a"></script>
     <script src="js/exposureDial.js?v=20260907q"></script>
     <script src="js/generated/photo-colors.js?v=20261211a"></script>
@@ -148,13 +141,13 @@
     <script src="js/flipboard.js?v=20260908h"></script>
     <script src="js/galleryLayout.js?v=20261024b"></script>
     <script src="js/gallery.js?v=20261024c"></script>
-    <script src="js/globeService.js?v=20261113a"></script>
+    <script src="js/globeService.js?v=20261211d"></script>
     <script src="js/timeline.js?v=20261211a"></script>
     <script src="js/viewMode.js?v=20260907l"></script>
     <script src="js/overlayBackStack.js?v=20260930a"></script>
     <script src="js/overlayLifecycle.js?v=20261024a"></script>
     <script src="js/photoZoom.js?v=20261113a"></script>
-    <script src="js/modal.js?v=20261211a"></script>
+    <script src="js/modal.js?v=20261211e"></script>
     <script src="js/filmEffects.js?v=20260406e"></script>
     <script src="js/globeStyle.js?v=20261113a"></script>
     <script src="js/globeEarthLayer.js?v=20261113a"></script>

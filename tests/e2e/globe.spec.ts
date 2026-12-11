@@ -101,7 +101,7 @@ test('the far view loads the photo and the countries file, and no tiles', async 
     await openExplorer(page);
     await page.waitForTimeout(300);
 
-    expect(statuses.get('/earth_atmos_2048.jpg')).toBe(200);
+    expect(statuses.get('/earth_atmos_2048.webp')).toBe(200);
     expect(statuses.get('/data/globe-countries-50m.v1.json')).toBe(200);
     expect(statuses.get('/vendor/maplibre-gl-5.24.1/maplibre-gl.js')).toBe(200);
     expect(urls.filter((url) => TILE_HOSTS.test(url))).toEqual([]);

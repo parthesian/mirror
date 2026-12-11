@@ -5,6 +5,18 @@
  * Building the nodes with textContent keeps the same look without XSS,
  * and one stylesheet class keeps mobile/web toasts consistent.
  */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function popIcon(name) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'pop-icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', `/icons/lucide.svg#${name}`);
+    svg.appendChild(use);
+    return svg;
+}
+
 class Notifications {
     showInitializationError() {
         if (document.querySelector('.app-init-error')) {
@@ -18,13 +30,16 @@ class Notifications {
         panel.className = 'app-init-error';
 
         const title = document.createElement('h3');
+        title.className = 'pop-heading';
         title.textContent = 'Initialization Error';
 
         const copy = document.createElement('p');
+        copy.className = 'pop-body';
         copy.textContent = 'Failed to initialize the photo gallery. Please refresh the page and try again.';
 
         const button = document.createElement('button');
         button.type = 'button';
+        button.className = 'pop-btn';
         button.textContent = 'Refresh Page';
         button.addEventListener('click', () => window.location.reload());
 
@@ -42,19 +57,17 @@ class Notifications {
         const row = document.createElement('div');
         row.className = 'app-error-toast-row';
 
-        const icon = document.createElement('span');
-        icon.className = 'app-error-toast-icon';
-        icon.textContent = '⚠';
+        const icon = popIcon('triangle-alert');
 
         const text = document.createElement('span');
-        text.className = 'app-error-toast-text';
+        text.className = 'app-error-toast-text pop-body';
         text.textContent = DomSafe.text(message);
 
         const close = document.createElement('button');
         close.type = 'button';
-        close.className = 'app-error-toast-close';
+        close.className = 'app-error-toast-close pop-icon-btn';
         close.setAttribute('aria-label', 'Dismiss error');
-        close.textContent = '×';
+        close.appendChild(popIcon('x'));
         close.addEventListener('click', () => errorNotification.remove());
 
         row.appendChild(icon);

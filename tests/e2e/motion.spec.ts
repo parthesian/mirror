@@ -200,33 +200,33 @@ test('changing photos keeps the globe round and does not ghost the photo', async
     );
     const wide = (await page.evaluate(`(() => {
         const globe = document.getElementById('modal-globe').getBoundingClientRect();
-        const info = document.querySelector('.modal-info').clientWidth;
-        const copy = document.querySelector('.modal-copy').getBoundingClientRect().height;
+        const frame = document.querySelector('.modal-globe-frame').getBoundingClientRect();
         return {
             w: Math.round(globe.width),
             h: Math.round(globe.height),
-            expected: Math.round(Math.min(copy, info * 0.3))
+            expected: Math.round(frame.width)
         };
     })()`)) as { w: number; h: number; expected: number };
     expect(Math.abs(wide.w - wide.h)).toBeLessThanOrEqual(1);
     expect(Math.abs(wide.w - wide.expected)).toBeLessThanOrEqual(1);
+    expect(wide.w).toBeGreaterThanOrEqual(88);
+    expect(wide.w).toBeLessThanOrEqual(124);
 
     const changed = (await page.evaluate(`(async () => {
         await window.app.modal.showNextImage();
         const image = document.getElementById('modal-image');
         const globe = document.getElementById('modal-globe').getBoundingClientRect();
-        const canvas = document.querySelector('#modal-globe canvas').getBoundingClientRect();
-        const info = document.querySelector('.modal-info').clientWidth;
-        const copy = document.querySelector('.modal-copy').getBoundingClientRect().height;
+        const canvas = document.querySelector('#modal-globe canvas');
+        const frame = document.querySelector('.modal-globe-frame').getBoundingClientRect();
         const sizing = image.getAnimations().some((entry) => entry.transitionProperty === 'width' || entry.transitionProperty === 'height');
         return {
             ghosts: document.querySelectorAll('.modal-photo-ghost').length,
             sizing,
             w: Math.round(globe.width),
             h: Math.round(globe.height),
-            canvasW: Math.round(canvas.width),
-            canvasH: Math.round(canvas.height),
-            expected: Math.round(Math.min(copy, info * 0.3))
+            canvasW: canvas.clientWidth,
+            canvasH: canvas.clientHeight,
+            expected: Math.round(frame.width)
         };
     })()`)) as {
         ghosts: number;

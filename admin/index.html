@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gallery Admin</title>
     <link rel="icon" type="image/svg+xml" href="../mirror.svg">
-    <link rel="stylesheet" href="../styles.css?v=20261211a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../popup.css?v=20261211f">
+    <link rel="stylesheet" href="../styles.css?v=20261211e">
 </head>
 <body class="exposure-0 admin-page">
     <main class="admin-shell">
@@ -194,11 +198,11 @@
     <div id="admin-confirm-dialog" class="admin-confirm hidden" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-message" aria-hidden="true">
         <div class="admin-confirm-backdrop" data-admin-confirm-dismiss></div>
         <div class="admin-confirm-panel">
-            <h3 id="admin-confirm-title">Confirm</h3>
-            <p id="admin-confirm-message"></p>
+            <h3 id="admin-confirm-title" class="pop-heading">Confirm</h3>
+            <p id="admin-confirm-message" class="pop-body"></p>
             <div class="admin-confirm-actions">
-                <button type="button" id="admin-confirm-cancel" class="btn btn-secondary">cancel</button>
-                <button type="button" id="admin-confirm-accept" class="btn btn-primary">confirm</button>
+                <button type="button" id="admin-confirm-cancel" class="pop-btn btn-secondary">cancel</button>
+                <button type="button" id="admin-confirm-accept" class="pop-btn btn-primary">confirm</button>
             </div>
         </div>
     </div>
@@ -206,8 +210,8 @@
     <script src="../js/config.js?v=20260902a"></script>
     <script src="../js/generated/photo-colors.js?v=20261211a"></script>
     <script src="../js/imageService.js?v=20261211a"></script>
-    <script src="../js/customCalendar.js?v=20261211a"></script>
+    <script src="../js/customCalendar.js?v=20261211c"></script>
     <script src="../js/adminReorder.js?v=20261211a"></script>
-    <script src="../js/adminUpload.js?v=20261211a"></script>
+    <script src="../js/adminUpload.js?v=20261211c"></script>
 </body>
 </html>

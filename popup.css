@@ -1,0 +1,316 @@
+/* ============================================
+   Popup theme
+   Shared type, spacing, icon, and control shapes for every overlay,
+   dialog, card, and toast. Colors stay with each popup and its exposure:
+   the palette tokens derive from the popup's own text color, so a
+   primitive matches whatever surface it sits on. Only the photo viewer
+   (.pop-surface) brings its own warm palette.
+   Loaded before styles.css so a popup's own rules can adjust a primitive
+   without raising specificity.
+   ============================================ */
+:root {
+    --font-display: 'Cormorant Garamond', 'Times New Roman', serif;
+    --font-label: 'Jost', 'Helvetica Neue', Arial, sans-serif;
+
+    --pop-ink: currentColor;
+    --pop-ink-dim: color-mix(in srgb, currentColor 76%, transparent);
+    --pop-ink-soft: color-mix(in srgb, currentColor 52%, transparent);
+    --pop-line: color-mix(in srgb, currentColor 16%, transparent);
+    --pop-line-strong: color-mix(in srgb, currentColor 34%, transparent);
+    --pop-danger: #b5452f;
+    --pop-radius: 3px;
+
+    --pop-title-size: clamp(1.55rem, 1.25rem + 1vw, 2.2rem);
+    --pop-heading-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.9rem);
+    --pop-label-size: clamp(0.68rem, 0.62rem + 0.25vw, 0.82rem);
+    --pop-label-track: 0.22em;
+    --pop-body-size: 0.9rem;
+
+    --pop-space-1: 0.5rem;
+    --pop-space-2: 0.85rem;
+    --pop-space-3: 1.25rem;
+    --pop-space-4: 2rem;
+    --pop-space-5: 3rem;
+
+    --pop-icon-size: 1.2rem;
+    --pop-icon-stroke: 1.25;
+    --pop-control: 40px;
+
+    --pop-globe-size: 168px;
+    --pop-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- Photo viewer palette, one block per exposure --- */
+.pop-surface {
+    --pop-ink: #f4ece2;
+    --pop-ink-dim: rgba(244, 236, 226, 0.76);
+    --pop-ink-soft: rgba(244, 236, 226, 0.5);
+    --pop-danger: #e7957a;
+    --pop-rim: 255, 232, 204;
+    --pop-halo: 255, 214, 170;
+    --pop-night: 0.88;
+    --pop-globe-filter: grayscale(1) contrast(1.16) brightness(0.74);
+    --pop-grain-opacity: 0.18;
+    background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
+    color: var(--pop-ink);
+}
+
+body.exposure-0 .pop-surface {
+    --pop-ink: #2a2019;
+    --pop-ink-dim: rgba(42, 32, 25, 0.78);
+    --pop-ink-soft: rgba(42, 32, 25, 0.55);
+    --pop-danger: #8d2525;
+    --pop-halo: 255, 238, 220;
+    --pop-night: 0.62;
+    --pop-globe-filter: grayscale(1) contrast(1.08) brightness(0.95);
+    --pop-grain-opacity: 0.14;
+    background: #a8998a radial-gradient(130% 75% at 50% 0%, #bdae9e 0%, #a8998a 50%, #958676 100%);
+}
+
+body.exposure-1 .pop-surface {
+    --pop-ink: #1d1612;
+    --pop-ink-dim: rgba(29, 22, 18, 0.74);
+    --pop-ink-soft: rgba(29, 22, 18, 0.5);
+    --pop-danger: #8d2525;
+    --pop-halo: 190, 138, 92;
+    --pop-night: 0.5;
+    --pop-globe-filter: grayscale(1) contrast(1.06) brightness(1.08);
+    --pop-grain-opacity: 0.12;
+    background: #f1e9de radial-gradient(130% 75% at 50% 0%, #faf5ee 0%, #f1e9de 55%, #e6dccf 100%);
+}
+
+.pop-surface::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--pop-grain);
+    background-size: 200px;
+    mix-blend-mode: overlay;
+    opacity: var(--pop-grain-opacity);
+}
+
+/* --- Type --- */
+.pop-title,
+.pop-heading {
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--pop-ink);
+    overflow-wrap: anywhere;
+}
+
+.pop-title {
+    font-size: var(--pop-title-size);
+    line-height: 1.08;
+    letter-spacing: 0.005em;
+}
+
+.pop-heading {
+    font-size: var(--pop-heading-size);
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+}
+
+.pop-label {
+    font-family: var(--font-label);
+    font-size: var(--pop-label-size);
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: var(--pop-label-track);
+    text-transform: uppercase;
+    color: var(--pop-ink-dim);
+    overflow-wrap: anywhere;
+}
+
+.pop-body {
+    font-family: var(--font-label);
+    font-size: var(--pop-body-size);
+    font-weight: 300;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    color: var(--pop-ink-dim);
+}
+
+/* --- Icons and fact rows --- */
+.pop-icon {
+    display: block;
+    flex-shrink: 0;
+    width: var(--pop-icon-size);
+    height: var(--pop-icon-size);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--pop-icon-stroke);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pop-facts {
+    display: grid;
+    gap: 0.7rem;
+    list-style: none;
+    min-width: 0;
+}
+
+.pop-fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+}
+
+/* --- Controls. Shape and type only; color comes from the host popup. --- */
+.pop-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pop-space-1);
+    min-height: var(--pop-control);
+    padding: 0.6rem 1.3rem;
+    border: 1px solid var(--pop-line-strong);
+    border-radius: var(--pop-radius);
+    background: transparent;
+    color: var(--pop-ink);
+    font-family: var(--font-label);
+    font-size: 0.68rem;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        border-color var(--dur-fast) var(--ease),
+        background var(--dur-fast) var(--ease);
+}
+
+.pop-btn:hover {
+    border-color: var(--pop-ink);
+}
+
+.pop-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.pop-btn--primary {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.pop-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--pop-control);
+    height: var(--pop-control);
+    padding: 0;
+    border: 1px solid var(--pop-line-strong);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pop-ink-dim);
+    cursor: pointer;
+    transition:
+        color var(--dur-fast) var(--ease),
+        border-color var(--dur-fast) var(--ease);
+}
+
+.pop-icon-btn:hover {
+    color: var(--pop-ink);
+    border-color: var(--pop-ink);
+}
+
+.pop-btn:focus-visible,
+.pop-icon-btn:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 3px;
+}
+
+/* --- Mini globe ---
+   Lit from the upper right. The frame paints the atmosphere halo behind the
+   planet and the thin limb on top of it; the globe element holds the WebGL
+   canvas plus night-side shading and grain. GlobeService clears the globe's
+   children, so the overlays live on pseudo-elements. */
+.pop-globe {
+    --pop-globe-lit: conic-gradient(from 45deg, #000, rgba(0, 0, 0, 0.55) 60deg, transparent 140deg, transparent 220deg, rgba(0, 0, 0, 0.55) 300deg, #000);
+    position: relative;
+    flex: 0 0 auto;
+    width: var(--pop-globe-size);
+    height: var(--pop-globe-size);
+    border-radius: 50%;
+}
+
+.pop-globe:has(> .hidden) {
+    display: none;
+}
+
+.pop-globe::before,
+.pop-globe::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* 156% box: the planet's edge sits at 64.1% of the gradient radius. */
+.pop-globe::before {
+    inset: -28%;
+    background: radial-gradient(
+        circle closest-side,
+        transparent 62.5%,
+        rgba(var(--pop-halo), 0.62) 64.1%,
+        rgba(var(--pop-halo), 0.3) 68%,
+        rgba(var(--pop-halo), 0.12) 76%,
+        rgba(var(--pop-halo), 0.035) 88%,
+        transparent 100%
+    );
+    -webkit-mask-image: var(--pop-globe-lit);
+    mask-image: var(--pop-globe-lit);
+}
+
+.pop-globe::after {
+    inset: -1px;
+    z-index: 3;
+    background: radial-gradient(
+        circle closest-side,
+        transparent 85%,
+        rgba(var(--pop-rim), 0.12) 92%,
+        rgba(var(--pop-rim), 0.5) 96.5%,
+        rgba(var(--pop-rim), 0.95) 98.8%,
+        transparent 100%
+    );
+    -webkit-mask-image: var(--pop-globe-lit);
+    mask-image: var(--pop-globe-lit);
+}
+
+.pop-globe > .globe-container {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+.pop-globe > .globe-container canvas {
+    filter: var(--pop-globe-filter);
+}
+
+.pop-globe > .globe-container::before,
+.pop-globe > .globe-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.pop-globe > .globe-container::before {
+    z-index: 1;
+    background:
+        radial-gradient(circle at 74% 24%, rgba(var(--pop-rim), 0.16), transparent 42%),
+        radial-gradient(circle at 70% 28%, transparent 34%, rgba(6, 4, 3, calc(var(--pop-night) / 2)) 68%, rgba(6, 4, 3, var(--pop-night)) 100%);
+}
+
+.pop-globe > .globe-container::after {
+    z-index: 2;
+    opacity: 0.14;
+    mix-blend-mode: overlay;
+    background-image: var(--pop-grain);
+    background-size: 90px;
+}

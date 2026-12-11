@@ -14,8 +14,7 @@ class GlobeService {
   constructor() {
     this._threePromise = null;
     this.instances = new Map();
-    // Same site-root JPEG threeLoader fetches. Vite does not serve public/.
-    this.textureUrl = '/earth_atmos_2048.jpg';
+    this.textureUrl = '/earth_atmos_2048.webp';
     // Preloading state
     this.preloadContainer = null;
     this.isPreloaded = false;
@@ -144,19 +143,40 @@ class GlobeService {
     }
   }
 
+  _pixelRatio() {
+    return Math.min(window.devicePixelRatio || 1, 3);
+  }
+
+  _bindResize(state, containerEl, fallbackW, fallbackH) {
+    if (state.onResize) {
+      window.removeEventListener('resize', state.onResize);
+    }
+    state.onResize = () => {
+      if (state.disposed) return;
+      const w = containerEl.clientWidth || fallbackW;
+      const h = containerEl.clientHeight || fallbackH;
+      state.renderer.setPixelRatio(this._pixelRatio());
+      state.renderer.setSize(w, h);
+      state.camera.aspect = w / h;
+      state.camera.updateProjectionMatrix();
+    };
+    window.addEventListener('resize', state.onResize);
+  }
+
   async _initInstance(containerEl, THREE) {
     const width = containerEl.clientWidth || 160;
     const height = containerEl.clientHeight || 160;
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(this._pixelRatio());
     renderer.setSize(width, height);
     containerEl.innerHTML = '';
     containerEl.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-    camera.position.set(0, 0, 2.8); // Pull back slightly to show full globe in circular container
+    // Exact distance so a unit sphere fills the circular frame without CSS upscaling.
+    camera.position.set(0, 0, 2.605);
 
     // Lights
     scene.add(new THREE.AmbientLight(0xffffff, 1.1));
@@ -176,15 +196,37 @@ class GlobeService {
     const group = new THREE.Group();
     scene.add(group);
 
-    // Sphere (Earth) — 160px modal/preload globes do not need a 64-segment mesh.
-    const segments = window.threeLoader?.sphereSegments() || 32;
+    const segments = window.threeLoader?.sphereSegments() || 48;
     const geometry = new THREE.SphereGeometry(1, segments, segments);
+    let pendingUpgrade = null;
+    const applyUpgrade = (fullTexture) => {
+      if (!state) {
+        pendingUpgrade = fullTexture;
+        return;
+      }
+      if (state.disposed) {
+        fullTexture.dispose();
+        return;
+      }
+      const prev = state.texture;
+      state.texture = fullTexture;
+      state.material.map = fullTexture;
+      state.material.needsUpdate = true;
+      prev?.dispose();
+      if (state.paused) {
+        state.renderer.render(state.scene, state.camera);
+      }
+    };
+    let state = null;
     let texture;
-    if (window.threeLoader) {
-      texture = await window.threeLoader.createEarthTexture(THREE);
+    if (window.threeLoader?.loadProgressiveEarthTexture) {
+      texture = await window.threeLoader.loadProgressiveEarthTexture(THREE, renderer, applyUpgrade);
+    } else if (window.threeLoader) {
+      texture = await window.threeLoader.createEarthTexture(THREE, renderer);
     } else {
       texture = await new THREE.TextureLoader().loadAsync(this.textureUrl);
       texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     }
     const material = new THREE.MeshPhongMaterial({
       map: texture,
@@ -197,7 +239,7 @@ class GlobeService {
     group.add(globe);
 
     // State for animation
-    const state = {
+    state = {
       renderer,
       scene,
       camera,
@@ -213,17 +255,12 @@ class GlobeService {
       paused: false,
       tick: null
     };
+    if (pendingUpgrade) {
+      applyUpgrade(pendingUpgrade);
+      pendingUpgrade = null;
+    }
 
-    // Resize handler
-    state.onResize = () => {
-      if (state.disposed) return;
-      const w = containerEl.clientWidth || width;
-      const h = containerEl.clientHeight || height;
-      state.renderer.setSize(w, h);
-      state.camera.aspect = w / h;
-      state.camera.updateProjectionMatrix();
-    };
-    window.addEventListener('resize', state.onResize);
+    this._bindResize(state, containerEl, width, height);
 
     // Animate
     const animate = () => {
@@ -343,19 +380,7 @@ class GlobeService {
             preloadedInstance.targetRotation = target;
           }
           
-          if (preloadedInstance.onResize) {
-            window.removeEventListener('resize', preloadedInstance.onResize);
-          }
-          
-          preloadedInstance.onResize = () => {
-            if (preloadedInstance.disposed) return;
-            const w = targetContainer.clientWidth || 160;
-            const h = targetContainer.clientHeight || 160;
-            preloadedInstance.renderer.setSize(w, h);
-            preloadedInstance.camera.aspect = w / h;
-            preloadedInstance.camera.updateProjectionMatrix();
-          };
-          window.addEventListener('resize', preloadedInstance.onResize);
+          this._bindResize(preloadedInstance, targetContainer, 160, 160);
           
           this.resume(targetContainer);
           targetContainer.classList.remove('hidden');

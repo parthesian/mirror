@@ -1,14 +1,15 @@
 /**
- * Three.js for the modal globe, and the earth photo it shares with the
+ * Three.js for the modal globe, and the earth texture it shares with the
  * explorer, each fetched once.
  */
 class ThreeLoader {
     constructor() {
         this._threePromise = null;
         this._earthImagePromise = null;
-        // Vite copies public/ onto the site root. The old public/ prefix 404s
-        // and the explorer falls back to a blank gray sphere.
-        this.textureUrl = '/earth_atmos_2048.jpg';
+        this._earthImage = null;
+        this._earthPreviewPromise = null;
+        this.textureUrl = '/earth_atmos_2048.webp';
+        this.previewTextureUrl = '/earth_atmos_512.webp';
     }
 
     loadThree() {
@@ -25,43 +26,96 @@ class ThreeLoader {
         return this._threePromise;
     }
 
+    _loadImage(url, errorMessage) {
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.decoding = 'async';
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error(errorMessage));
+            image.src = url;
+        });
+    }
+
     prefetchEarthImage() {
         return this.loadEarthImage().catch(() => null);
     }
 
-    /** The explorer and the modal globe share one decoded 2048px JPEG. */
     loadEarthImage() {
         if (this._earthImagePromise) {
             return this._earthImagePromise;
         }
-
-        this._earthImagePromise = new Promise((resolve, reject) => {
-            const image = new Image();
-            image.decoding = 'async';
-            image.onload = () => resolve(image);
-            image.onerror = () => {
+        this._earthImagePromise = this._loadImage(this.textureUrl, 'Earth texture failed to load')
+            .then((image) => {
+                this._earthImage = image;
+                return image;
+            })
+            .catch((error) => {
                 this._earthImagePromise = null;
-                reject(new Error('Earth texture failed to load'));
-            };
-            image.src = this.textureUrl;
-        });
-
+                throw error;
+            });
         return this._earthImagePromise;
     }
 
-    async createEarthTexture(THREE) {
-        const image = await this.loadEarthImage();
+    loadEarthPreviewImage() {
+        if (this._earthPreviewPromise) {
+            return this._earthPreviewPromise;
+        }
+        this._earthPreviewPromise = this._loadImage(
+            this.previewTextureUrl,
+            'Earth preview texture failed to load',
+        ).catch((error) => {
+            this._earthPreviewPromise = null;
+            throw error;
+        });
+        return this._earthPreviewPromise;
+    }
+
+    buildEarthTexture(THREE, image, renderer) {
         const texture = new THREE.Texture(image);
-        texture.needsUpdate = true;
         texture.colorSpace = THREE.SRGBColorSpace;
+        texture.generateMipmaps = true;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        if (renderer?.capabilities) {
+            texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        }
+        texture.needsUpdate = true;
         return texture;
     }
 
-    /** Modal globes are 160px, so small screens get a coarser mesh. */
+    async createEarthTexture(THREE, renderer) {
+        const image = await this.loadEarthImage();
+        return this.buildEarthTexture(THREE, image, renderer);
+    }
+
+    /**
+     * Returns the full texture immediately when cached, or paints the 512px
+     * WebP first on a cold mobile load and upgrades in place when 2048px lands.
+     */
+    async loadProgressiveEarthTexture(THREE, renderer, onUpgrade) {
+        if (this._earthImage) {
+            return this.buildEarthTexture(THREE, this._earthImage, renderer);
+        }
+        const fullPromise = this.loadEarthImage();
+        const previewPromise = this.loadEarthPreviewImage().catch(() => null);
+        const first = await Promise.race([
+            fullPromise.then((image) => ({ full: true, image })),
+            previewPromise.then((image) => (image ? { full: false, image } : fullPromise.then((full) => ({ full: true, image: full })))),
+        ]);
+        if (first.full) {
+            return this.buildEarthTexture(THREE, first.image, renderer);
+        }
+        if (typeof onUpgrade === 'function') {
+            fullPromise
+                .then((image) => onUpgrade(this.buildEarthTexture(THREE, image, renderer)))
+                .catch(() => {});
+        }
+        return this.buildEarthTexture(THREE, first.image, renderer);
+    }
+
     sphereSegments() {
         const width = typeof window === 'undefined' ? 1024 : window.innerWidth;
-        const dpr = typeof window === 'undefined' ? 1 : (window.devicePixelRatio || 1);
-        return width <= 768 || dpr >= 2.5 ? 24 : 32;
+        return width <= 768 ? 48 : 64;
     }
 }
 
