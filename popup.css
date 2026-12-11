@@ -1,30 +1,24 @@
 /* ============================================
    Popup theme
-   Every overlay, dialog, card, and toast reads these tokens. Change the
-   look here, not on the individual popup. Loaded before styles.css so a
-   popup's own rules can adjust a primitive without raising specificity.
+   Shared type, spacing, icon, and control shapes for every overlay,
+   dialog, card, and toast. Colors stay with each popup and its exposure:
+   the palette tokens derive from the popup's own text color, so a
+   primitive matches whatever surface it sits on. Only the photo viewer
+   (.pop-surface) brings its own warm palette.
+   Loaded before styles.css so a popup's own rules can adjust a primitive
+   without raising specificity.
    ============================================ */
 :root {
     --font-display: 'Cormorant Garamond', 'Times New Roman', serif;
     --font-label: 'Jost', 'Helvetica Neue', Arial, sans-serif;
 
-    --pop-bg: #1d140f;
-    --pop-surface: radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
-    --pop-card: linear-gradient(180deg, rgba(50, 35, 26, 0.95), rgba(24, 17, 12, 0.97));
-    --pop-scrim: rgba(14, 9, 7, 0.62);
-    --pop-ink: #f4ece2;
-    --pop-ink-dim: rgba(244, 236, 226, 0.76);
-    --pop-ink-soft: rgba(244, 236, 226, 0.5);
-    --pop-line: rgba(244, 236, 226, 0.14);
-    --pop-line-strong: rgba(244, 236, 226, 0.34);
-    --pop-danger: #e7957a;
-    --pop-rim: 255, 226, 192;
-
-    --pop-glow-soft: 0 0 18px rgba(var(--pop-rim), 0.16);
-    --pop-glow-text: 0 0 28px rgba(var(--pop-rim), 0.14);
-    --pop-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
+    --pop-ink: currentColor;
+    --pop-ink-dim: color-mix(in srgb, currentColor 76%, transparent);
+    --pop-ink-soft: color-mix(in srgb, currentColor 52%, transparent);
+    --pop-line: color-mix(in srgb, currentColor 16%, transparent);
+    --pop-line-strong: color-mix(in srgb, currentColor 34%, transparent);
+    --pop-danger: #b5452f;
     --pop-radius: 3px;
-    --pop-blur: blur(14px);
 
     --pop-title-size: clamp(2.05rem, 1.55rem + 2vw, 3.15rem);
     --pop-heading-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.9rem);
@@ -46,49 +40,43 @@
     --pop-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Finishes hide how soft the 3D mini globe is at this size. Pick one with
-   data-popup-finish on <html>: haze, grain, bloom, or combo. */
-:root,
-[data-popup-finish='combo'] {
-    --pop-grain-opacity: 0.2;
-    --pop-globe-haze: 0.85;
-    --pop-globe-grain: 0.4;
-    --pop-globe-soften: 0.4px;
-    --pop-globe-vignette: 0.6;
-    --pop-globe-bloom: 0.3;
-}
-
-[data-popup-finish='haze'] {
-    --pop-grain-opacity: 0.08;
-    --pop-globe-haze: 1;
-    --pop-globe-grain: 0;
-    --pop-globe-soften: 0.35px;
-    --pop-globe-vignette: 0.55;
-    --pop-globe-bloom: 0.28;
-}
-
-[data-popup-finish='grain'] {
-    --pop-grain-opacity: 0.32;
-    --pop-globe-haze: 0;
-    --pop-globe-grain: 0.6;
-    --pop-globe-soften: 0px;
-    --pop-globe-vignette: 0.45;
-    --pop-globe-bloom: 0.2;
-}
-
-[data-popup-finish='bloom'] {
-    --pop-grain-opacity: 0.08;
-    --pop-globe-haze: 0.45;
-    --pop-globe-grain: 0;
-    --pop-globe-soften: 1.1px;
-    --pop-globe-vignette: 0.9;
-    --pop-globe-bloom: 0.5;
-}
-
-/* --- Surfaces --- */
+/* --- Photo viewer palette, one block per exposure --- */
 .pop-surface {
-    background: var(--pop-bg) var(--pop-surface);
+    --pop-ink: #f4ece2;
+    --pop-ink-dim: rgba(244, 236, 226, 0.76);
+    --pop-ink-soft: rgba(244, 236, 226, 0.5);
+    --pop-danger: #e7957a;
+    --pop-rim: 255, 232, 204;
+    --pop-halo: 255, 214, 170;
+    --pop-night: 0.88;
+    --pop-globe-filter: grayscale(1) contrast(1.12) brightness(0.72) blur(0.3px);
+    --pop-grain-opacity: 0.18;
+    background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
+}
+
+body.exposure-0 .pop-surface {
+    --pop-ink: #2a2019;
+    --pop-ink-dim: rgba(42, 32, 25, 0.78);
+    --pop-ink-soft: rgba(42, 32, 25, 0.55);
+    --pop-danger: #8d2525;
+    --pop-halo: 255, 238, 220;
+    --pop-night: 0.62;
+    --pop-globe-filter: grayscale(1) contrast(1.05) brightness(0.95) blur(0.3px);
+    --pop-grain-opacity: 0.14;
+    background: #a8998a radial-gradient(130% 75% at 50% 0%, #bdae9e 0%, #a8998a 50%, #958676 100%);
+}
+
+body.exposure-1 .pop-surface {
+    --pop-ink: #1d1612;
+    --pop-ink-dim: rgba(29, 22, 18, 0.74);
+    --pop-ink-soft: rgba(29, 22, 18, 0.5);
+    --pop-danger: #8d2525;
+    --pop-halo: 190, 138, 92;
+    --pop-night: 0.5;
+    --pop-globe-filter: grayscale(1) contrast(1.02) brightness(1.08) blur(0.3px);
+    --pop-grain-opacity: 0.12;
+    background: #f1e9de radial-gradient(130% 75% at 50% 0%, #faf5ee 0%, #f1e9de 55%, #e6dccf 100%);
 }
 
 .pop-surface::after {
@@ -103,45 +91,12 @@
     opacity: var(--pop-grain-opacity);
 }
 
-/* Cards keep their own positioning; ::before needs a positioned box. */
-.pop-card {
-    isolation: isolate;
-    background: var(--pop-card);
-    color: var(--pop-ink);
-    border: 1px solid var(--pop-line);
-    border-radius: var(--pop-radius);
-    box-shadow: var(--pop-shadow), inset 0 1px 0 rgba(var(--pop-rim), 0.08);
-    backdrop-filter: var(--pop-blur);
-    -webkit-backdrop-filter: var(--pop-blur);
-    font-family: var(--font-label);
-}
-
-.pop-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background-image: var(--pop-grain);
-    background-size: 200px;
-    mix-blend-mode: overlay;
-    opacity: var(--pop-grain-opacity);
-}
-
-.pop-scrim {
-    background: var(--pop-scrim);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-}
-
 /* --- Type --- */
 .pop-title,
 .pop-heading {
     font-family: var(--font-display);
     font-weight: 400;
     color: var(--pop-ink);
-    text-shadow: var(--pop-glow-text);
     overflow-wrap: anywhere;
 }
 
@@ -205,7 +160,7 @@
     color: var(--pop-ink-soft);
 }
 
-/* --- Controls --- */
+/* --- Controls. Shape and type only; color comes from the host popup. --- */
 .pop-btn {
     display: inline-flex;
     align-items: center;
@@ -225,34 +180,21 @@
     cursor: pointer;
     transition:
         border-color var(--dur-fast) var(--ease),
-        background var(--dur-fast) var(--ease),
-        box-shadow var(--dur-fast) var(--ease);
+        background var(--dur-fast) var(--ease);
 }
 
 .pop-btn:hover {
     border-color: var(--pop-ink);
-    box-shadow: var(--pop-glow-soft);
 }
 
 .pop-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-    box-shadow: none;
 }
 
 .pop-btn--primary {
-    background: rgba(var(--pop-rim), 0.12);
-    border-color: rgba(var(--pop-rim), 0.55);
-}
-
-.pop-btn--danger {
-    color: var(--pop-danger);
-    border-color: color-mix(in srgb, var(--pop-danger) 55%, transparent);
-}
-
-.pop-btn--danger:hover {
-    border-color: var(--pop-danger);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--pop-danger) 30%, transparent);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border-color: color-mix(in srgb, currentColor 55%, transparent);
 }
 
 .pop-icon-btn {
@@ -265,71 +207,93 @@
     padding: 0;
     border: 1px solid var(--pop-line-strong);
     border-radius: 50%;
-    background: rgba(20, 14, 10, 0.35);
+    background: transparent;
     color: var(--pop-ink-dim);
     cursor: pointer;
     transition:
         color var(--dur-fast) var(--ease),
-        border-color var(--dur-fast) var(--ease),
-        box-shadow var(--dur-fast) var(--ease);
+        border-color var(--dur-fast) var(--ease);
 }
 
 .pop-icon-btn:hover {
     color: var(--pop-ink);
     border-color: var(--pop-ink);
-    box-shadow: var(--pop-glow-soft);
 }
 
 .pop-btn:focus-visible,
 .pop-icon-btn:focus-visible {
-    outline: 1px solid var(--pop-ink);
+    outline: 1px solid currentColor;
     outline-offset: 3px;
 }
 
 /* --- Mini globe ---
-   The frame carries the rim light and outer glow; the globe element holds
-   the WebGL canvas plus its cloud and grain layers. GlobeService clears the
-   globe's children, so the frame is what keeps the overlays. */
+   Lit from the upper right. The frame paints the atmosphere halo behind the
+   planet and the thin limb on top of it; the globe element holds the WebGL
+   canvas plus night-side shading and grain. GlobeService clears the globe's
+   children, so the overlays live on pseudo-elements. */
 .pop-globe {
+    --pop-globe-lit: conic-gradient(from 45deg, #000, rgba(0, 0, 0, 0.55) 60deg, transparent 140deg, transparent 220deg, rgba(0, 0, 0, 0.55) 300deg, #000);
     position: relative;
     flex: 0 0 auto;
     width: var(--pop-globe-size);
     height: var(--pop-globe-size);
     border-radius: 50%;
-    box-shadow:
-        6px -10px 30px -12px rgba(var(--pop-rim), calc(var(--pop-globe-bloom) * 1.6)),
-        0 0 46px -14px rgba(var(--pop-rim), var(--pop-globe-bloom));
 }
 
 .pop-globe:has(> .hidden) {
     display: none;
 }
 
+.pop-globe::before,
 .pop-globe::after {
     content: '';
     position: absolute;
-    inset: 0;
-    z-index: 3;
     border-radius: 50%;
     pointer-events: none;
-    background:
-        radial-gradient(circle at 72% 24%, rgba(var(--pop-rim), 0.16), transparent 48%),
-        radial-gradient(circle at 50% 50%, transparent 60%, rgba(12, 8, 6, var(--pop-globe-vignette)) 100%);
-    box-shadow:
-        inset -5px 6px 7px -4px rgba(var(--pop-rim), 0.7),
-        inset 18px -20px 30px -6px rgba(6, 4, 3, 0.7);
+}
+
+/* 156% box: the planet's edge sits at 64% of the gradient radius. */
+.pop-globe::before {
+    inset: -28%;
+    background: radial-gradient(
+        circle closest-side,
+        transparent 62.5%,
+        rgba(var(--pop-halo), 0.62) 64.2%,
+        rgba(var(--pop-halo), 0.3) 68%,
+        rgba(var(--pop-halo), 0.12) 76%,
+        rgba(var(--pop-halo), 0.035) 88%,
+        transparent 100%
+    );
+    -webkit-mask-image: var(--pop-globe-lit);
+    mask-image: var(--pop-globe-lit);
+}
+
+.pop-globe::after {
+    inset: 0;
+    z-index: 3;
+    background: radial-gradient(
+        circle closest-side,
+        transparent 86%,
+        rgba(var(--pop-rim), 0.12) 93%,
+        rgba(var(--pop-rim), 0.5) 97.5%,
+        rgba(var(--pop-rim), 0.95) 99.3%,
+        transparent 100%
+    );
+    -webkit-mask-image: var(--pop-globe-lit);
+    mask-image: var(--pop-globe-lit);
 }
 
 .pop-globe > .globe-container {
     width: 100%;
     height: 100%;
+    z-index: 1;
 }
 
 /* GlobeService's camera leaves the sphere at ~92% of the canvas; scale so
-   the limb meets the frame edge and the rim light sits on the planet. */
+   the limb meets the frame edge. */
 .pop-globe > .globe-container canvas {
     transform: scale(1.085);
-    filter: grayscale(1) contrast(1.15) brightness(0.62) blur(var(--pop-globe-soften));
+    filter: var(--pop-globe-filter);
 }
 
 .pop-globe > .globe-container::before,
@@ -343,22 +307,15 @@
 
 .pop-globe > .globe-container::before {
     z-index: 1;
-    opacity: var(--pop-globe-haze);
-    mix-blend-mode: screen;
-    filter: blur(2px);
+    box-shadow: inset 0 0 0 1px rgba(6, 4, 3, 0.7);
     background:
-        radial-gradient(18% 9% at 28% 32%, rgba(255, 244, 232, 0.4), transparent 70%),
-        radial-gradient(14% 7% at 40% 26%, rgba(255, 244, 232, 0.3), transparent 70%),
-        radial-gradient(22% 8% at 64% 48%, rgba(255, 244, 232, 0.3), transparent 72%),
-        radial-gradient(12% 8% at 78% 40%, rgba(255, 244, 232, 0.26), transparent 70%),
-        radial-gradient(20% 7% at 36% 70%, rgba(255, 244, 232, 0.24), transparent 70%),
-        radial-gradient(14% 6% at 58% 80%, rgba(255, 244, 232, 0.2), transparent 70%),
-        radial-gradient(circle at 70% 26%, rgba(var(--pop-rim), 0.22), transparent 60%);
+        radial-gradient(circle at 74% 24%, rgba(var(--pop-rim), 0.16), transparent 42%),
+        radial-gradient(circle at 70% 28%, transparent 34%, rgba(6, 4, 3, calc(var(--pop-night) / 2)) 68%, rgba(6, 4, 3, var(--pop-night)) 100%);
 }
 
 .pop-globe > .globe-container::after {
     z-index: 2;
-    opacity: var(--pop-globe-grain);
+    opacity: 0.35;
     mix-blend-mode: overlay;
     background-image: var(--pop-grain);
     background-size: 90px;

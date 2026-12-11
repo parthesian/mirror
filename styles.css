@@ -2074,6 +2074,8 @@ body.exposure-1 .btn-secondary {
 .admin-confirm-backdrop {
     position: absolute;
     inset: 0;
+    background: rgba(24, 20, 16, 0.42);
+    backdrop-filter: blur(10px);
 }
 
 .admin-confirm-panel {
@@ -2081,6 +2083,13 @@ body.exposure-1 .btn-secondary {
     z-index: 1;
     width: min(440px, 100%);
     padding: var(--pop-space-4) var(--pop-space-4) var(--pop-space-3);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(20px);
 }
 
 .admin-confirm-panel h3 {
@@ -2421,69 +2430,94 @@ body.exposure-1 .btn-secondary {
     filter: grayscale(1) contrast(1.05) brightness(0.9);
 }
 
+/* Custom Calendar Component Styles */
 .custom-calendar {
     position: fixed;
-    padding: var(--pop-space-3);
-    width: auto;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 12px;
+    box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.15),
+        0 8px 24px rgba(0, 0, 0, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 1rem;
+    width: auto; /* Will be set dynamically to match input width */
     min-width: 280px;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(-8px);
-    transition:
-        opacity var(--dur-mid) var(--ease),
-        transform var(--dur-mid) var(--ease),
-        visibility 0s linear var(--dur-mid);
+    transform: translateY(-10px) scale(0.95);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 10001;
 }
 
 .custom-calendar.active {
     opacity: 1;
     visibility: visible;
-    transform: translateY(0);
-    transition:
-        opacity var(--dur-mid) var(--ease),
-        transform var(--dur-mid) var(--ease),
-        visibility 0s linear 0s;
+    transform: translateY(0) scale(1);
 }
 
 .calendar-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: var(--pop-space-2);
-    padding-bottom: var(--pop-space-2);
-    border-bottom: 1px solid var(--pop-line);
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .calendar-month-year {
-    font-family: var(--font-display);
     font-size: 1.25rem;
-    color: var(--pop-ink);
+    color: #333;
 }
 
 .calendar-nav-btn {
-    --pop-control: 30px;
-    --pop-icon-size: 1rem;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: #333;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(10px);
 }
 
-.calendar-weekdays,
+.calendar-nav-btn .pop-icon {
+    --pop-icon-size: 0.95rem;
+}
+
+.calendar-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+    transform: scale(1.05);
+}
+
+.calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    margin-bottom: 0.5rem;
+}
+
+.calendar-weekday {
+    text-align: center;
+    font-family: var(--font-label);
+    font-size: 0.6rem;
+    font-weight: 400;
+    color: #666;
+    padding: 0.5rem 0;
+    text-transform: uppercase;
+    letter-spacing: var(--pop-label-track);
+}
+
 .calendar-days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 2px;
-}
-
-.calendar-weekdays {
-    margin-bottom: 0.35rem;
-}
-
-.calendar-weekday {
-    padding: 0.4rem 0;
-    text-align: center;
-    font-size: 0.6rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--pop-ink-soft);
 }
 
 .calendar-day {
@@ -2491,39 +2525,195 @@ body.exposure-1 .btn-secondary {
     display: flex;
     align-items: center;
     justify-content: center;
+    font-family: var(--font-label);
     font-size: 0.8rem;
-    color: var(--pop-ink-dim);
-    border: 1px solid transparent;
-    border-radius: var(--pop-radius);
     cursor: pointer;
-    transition:
-        border-color var(--dur-fast) var(--ease),
-        background var(--dur-fast) var(--ease);
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    color: #333;
+    position: relative;
 }
 
 .calendar-day:hover {
-    border-color: var(--pop-line-strong);
-    color: var(--pop-ink);
+    background: rgba(255, 255, 255, 0.3);
+    transform: scale(1.05);
 }
 
 .calendar-day.disabled {
-    opacity: 0.3;
+    color: #999;
     cursor: not-allowed;
+    opacity: 0.4;
 }
 
 .calendar-day.disabled:hover {
-    border-color: transparent;
-}
-
-.calendar-day.today {
-    border-color: var(--pop-line-strong);
+    background: transparent;
+    transform: none;
 }
 
 .calendar-day.selected {
-    background: rgba(var(--pop-rim), 0.16);
-    border-color: rgba(var(--pop-rim), 0.6);
-    color: var(--pop-ink);
-    box-shadow: var(--pop-glow-soft);
+    background: rgba(255, 255, 255, 0.4);
+    color: #000;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.calendar-day.today {
+    background: rgba(255, 255, 255, 0.2);
+    font-weight: 500;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.calendar-day.today.selected {
+    background: rgba(255, 255, 255, 0.5);
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* Calendar themes for different exposures */
+body.exposure--1 .custom-calendar {
+    background: rgba(51, 51, 51, 0.95);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+body.exposure--1 .calendar-header {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+body.exposure--1 .calendar-month-year {
+    color: #ffffff;
+}
+
+body.exposure--1 .calendar-nav-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+body.exposure--1 .calendar-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+body.exposure--1 .calendar-weekday {
+    color: #cccccc;
+}
+
+body.exposure--1 .calendar-day {
+    color: #ffffff;
+}
+
+body.exposure--1 .calendar-day:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+body.exposure--1 .calendar-day.disabled {
+    color: #666;
+}
+
+body.exposure--1 .calendar-day.selected {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+body.exposure--1 .calendar-day.today {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+body.exposure-0 .custom-calendar {
+    background: rgba(200, 200, 200, 0.95);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+body.exposure-0 .calendar-header {
+    border-bottom-color: rgba(255, 255, 255, 0.25);
+}
+
+body.exposure-0 .calendar-month-year {
+    color: #333333;
+}
+
+body.exposure-0 .calendar-nav-btn {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #333333;
+}
+
+body.exposure-0 .calendar-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+body.exposure-0 .calendar-weekday {
+    color: #666666;
+}
+
+body.exposure-0 .calendar-day {
+    color: #333333;
+}
+
+body.exposure-0 .calendar-day:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+body.exposure-0 .calendar-day.disabled {
+    color: #999999;
+}
+
+body.exposure-0 .calendar-day.selected {
+    background: rgba(255, 255, 255, 0.35);
+    color: #000000;
+}
+
+body.exposure-0 .calendar-day.today {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+body.exposure-1 .custom-calendar {
+    background: rgba(255, 255, 255, 0.95);
+    border-color: rgba(0, 0, 0, 0.1);
+}
+
+body.exposure-1 .calendar-header {
+    border-bottom-color: rgba(0, 0, 0, 0.1);
+}
+
+body.exposure-1 .calendar-month-year {
+    color: #000000;
+}
+
+body.exposure-1 .calendar-nav-btn {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.15);
+    color: #000000;
+}
+
+body.exposure-1 .calendar-nav-btn:hover {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+body.exposure-1 .calendar-weekday {
+    color: #666666;
+}
+
+body.exposure-1 .calendar-day {
+    color: #000000;
+}
+
+body.exposure-1 .calendar-day:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+body.exposure-1 .calendar-day.disabled {
+    color: #999999;
+}
+
+body.exposure-1 .calendar-day.selected {
+    background: rgba(0, 0, 0, 0.1);
+    color: #000000;
+}
+
+body.exposure-1 .calendar-day.today {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.2);
 }
 
 /* Hide native date picker */
@@ -2536,10 +2726,40 @@ input[type="date"]::-webkit-clear-button {
     display: none;
 }
 
+/* Mobile calendar adjustments */
 @media (max-width: 768px) {
     .custom-calendar {
         min-width: 260px;
-        padding: var(--pop-space-2);
+        padding: 0.75rem;
+    }
+    
+    .calendar-header {
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.5rem;
+    }
+    
+    .calendar-month-year {
+        font-size: 1.15rem;
+    }
+    
+    .calendar-nav-btn {
+        width: 26px;
+        height: 26px;
+        font-size: 0.75rem;
+    }
+    
+    .calendar-weekday {
+        font-size: 0.65rem;
+        padding: 0.4rem 0;
+    }
+    
+    .calendar-day {
+        font-size: 0.75rem;
+    }
+    
+    .calendar-trigger-btn {
+        font-size: 0.9rem;
+        padding: 0.2rem;
     }
 }
 
@@ -2641,6 +2861,7 @@ body.exposure-1 { --leak-opacity: 0.35; }
     transition:
         opacity var(--dur-mid) var(--ease),
         visibility 0s linear var(--dur-mid);
+    background: rgba(168, 168, 168, 0.98);
 }
 
 .globe-explorer::before {
@@ -2733,6 +2954,10 @@ body.exposure-1 { --leak-opacity: 0.35; }
     width: 220px;
     max-height: min(44vh, 320px);
     overflow-y: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(18, 18, 18, 0.82);
+    backdrop-filter: blur(10px);
+    color: #ffffff;
     padding: 0.45rem;
     z-index: 1002;
 }
@@ -2799,7 +3024,11 @@ body.exposure-1 { --leak-opacity: 0.35; }
 }
 
 .globe-pick-confirm-card {
-    position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(14, 14, 14, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #f4f4f4;
     padding: var(--pop-space-3) var(--pop-space-3) 1.1rem;
     text-align: center;
 }
@@ -2890,6 +3119,10 @@ body.exposure-1 { --leak-opacity: 0.35; }
     opacity: 0.6;
     text-transform: lowercase;
 }
+
+body.exposure--1 .globe-explorer { background: rgba(0, 0, 0, 0.98); color: #ffffff; }
+body.exposure-0  .globe-explorer { background: rgba(168, 168, 168, 0.98); color: #333333; }
+body.exposure-1  .globe-explorer { background: rgba(255, 255, 255, 0.98); color: #000000; }
 
 /* ============================================
    CONTROL menu — quarter circle anchored to the bottom-right corner.
@@ -3427,6 +3660,7 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
 .app-init-error-backdrop {
     position: fixed;
     inset: 0;
+    background: rgba(168, 168, 168, 0.8);
     z-index: 9998;
 }
 
@@ -3437,6 +3671,11 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
     transform: translate(-50%, -50%);
     width: min(400px, calc(100% - 2rem));
     padding: var(--pop-space-4);
+    background: rgba(255, 255, 255, 0.95);
+    color: #333;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    backdrop-filter: blur(10px);
     text-align: center;
     z-index: 9999;
 }
@@ -3449,12 +3688,28 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
     margin-bottom: var(--pop-space-3);
 }
 
+.app-init-error button {
+    background: #666;
+    color: #ffffff;
+    border-color: #666;
+}
+
+.app-init-error button:hover {
+    background: #333;
+    border-color: #333;
+}
+
 .app-error-toast {
     position: fixed;
     top: 20px;
     right: 20px;
     max-width: 340px;
     padding: 0.85rem 0.85rem 0.85rem 1.1rem;
+    background: rgba(255, 255, 255, 0.95);
+    color: #333;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    backdrop-filter: blur(10px);
     z-index: 10000;
 }
 
@@ -3465,7 +3720,7 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
 }
 
 .app-error-toast-row > .pop-icon {
-    color: var(--pop-danger);
+    color: #666;
 }
 
 .app-error-toast-text {

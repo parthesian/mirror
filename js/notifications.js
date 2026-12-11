@@ -24,10 +24,10 @@ class Notifications {
         }
 
         const backdrop = document.createElement('div');
-        backdrop.className = 'app-init-error-backdrop pop-scrim';
+        backdrop.className = 'app-init-error-backdrop';
 
         const panel = document.createElement('div');
-        panel.className = 'app-init-error pop-card';
+        panel.className = 'app-init-error';
 
         const title = document.createElement('h3');
         title.className = 'pop-heading';
@@ -39,7 +39,7 @@ class Notifications {
 
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'pop-btn pop-btn--primary';
+        button.className = 'pop-btn';
         button.textContent = 'Refresh Page';
         button.addEventListener('click', () => window.location.reload());
 
@@ -52,7 +52,7 @@ class Notifications {
 
     showError(message) {
         const errorNotification = document.createElement('div');
-        errorNotification.className = 'app-error-toast pop-card';
+        errorNotification.className = 'app-error-toast';
 
         const row = document.createElement('div');
         row.className = 'app-error-toast-row';
