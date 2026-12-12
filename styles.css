@@ -886,6 +886,10 @@ body.exposure-1 .scroll-loading p {
     cursor: grabbing;
 }
 
+.modal-content:has(#modal-image.is-zoomed) {
+    overflow: hidden;
+}
+
 .modal-image-container:has(#modal-image.is-zoomed) {
     overflow: visible;
     z-index: 2;
@@ -2263,10 +2267,8 @@ body.exposure-1 .btn-secondary {
     .modal-content {
         flex-direction: column;
         gap: 0;
-        padding: 0 1.15rem;
-        /* Room under the last fact/globe so a short viewport can scroll
-           past it instead of pinning chrome to the home-indicator. */
-        padding-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px) + 64px);
+        padding: 0 1.15rem max(1.25rem, env(safe-area-inset-bottom, 0px));
+        overflow-x: hidden;
         overflow-y: auto;
         align-items: stretch;
         justify-content: flex-start;
@@ -2306,7 +2308,7 @@ body.exposure-1 .btn-secondary {
     .modal-info {
         width: 100%;
         margin: 0 auto;
-        padding: 2.4rem 0 2.25rem;
+        padding: 2.2rem 0 1.25rem;
         flex: 0 0 auto;
     }
 
@@ -2329,7 +2331,7 @@ body.exposure-1 .btn-secondary {
 
     .modal-globe-frame {
         --pop-globe-size: clamp(74px, 24vw, 112px);
-        margin-right: 0.35rem;
+        margin-right: 0.5rem;
     }
 }
 
@@ -2340,6 +2342,7 @@ body.exposure-1 .btn-secondary {
         justify-content: center;
         gap: clamp(1.4rem, 3.5vw, 2.75rem);
         padding: 1rem max(1.25rem, env(safe-area-inset-right, 0px)) 1rem max(1.25rem, env(safe-area-inset-left, 0px));
+        overflow-x: hidden;
         overflow-y: auto;
     }
 

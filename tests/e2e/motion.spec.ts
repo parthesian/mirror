@@ -377,6 +377,7 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
             const image = svc.getImageById(id);
             Object.assign(image, { location: 'Lisbon', state: '', latitude: 38.72, longitude: -9.14 }, meta);
             await window.app.modal.open(id);
+            const content = document.querySelector('.modal-content');
             const title = document.getElementById('modal-location').getBoundingClientRect();
             const facts = document.querySelector('.modal-metadata').getBoundingClientRect();
             const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
@@ -388,6 +389,8 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
                 titleGap: facts.top - title.bottom,
                 globeW: Math.round(globe.width),
                 globeH: Math.round(globe.height),
+                scrollOverflowX: content.scrollWidth - content.clientWidth,
+                scrollOverflowY: content.scrollHeight - content.clientHeight,
             };
         })(${JSON.stringify(meta)})`)) as {
             delta: number;
@@ -395,10 +398,14 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
             titleGap: number;
             globeW: number;
             globeH: number;
+            scrollOverflowX: number;
+            scrollOverflowY: number;
         };
         expect(result.delta).toBeLessThanOrEqual(2);
         expect(result.titleClear).toBeGreaterThanOrEqual(4);
         expect(Math.abs(result.globeW - result.globeH)).toBeLessThanOrEqual(1);
+        expect(result.scrollOverflowX).toBeLessThanOrEqual(0);
+        expect(result.scrollOverflowY).toBeLessThanOrEqual(0);
         portraitResults.push(result);
     }
     const [, twoLines, threeLines, fourLines] = portraitResults;
@@ -409,6 +416,18 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
     expect(threeLines.globeW).toBeLessThan(fourLines.globeW);
     expect(Math.abs(twoLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
     expect(Math.abs(threeLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 412, height: 915 });
+    const tallPortrait = (await page.evaluate(`(() => {
+        window.app.modal.onViewportChange();
+        const content = document.querySelector('.modal-content');
+        return {
+            overflowX: content.scrollWidth - content.clientWidth,
+            overflowY: content.scrollHeight - content.clientHeight,
+        };
+    })()`)) as { overflowX: number; overflowY: number };
+    expect(tallPortrait.overflowX).toBeLessThanOrEqual(0);
+    expect(tallPortrait.overflowY).toBeLessThanOrEqual(0);
 
     const surfaces = (await page.evaluate(`(() => {
         const modal = document.getElementById('modal');
@@ -448,20 +467,23 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
             return {
                 sideBySide: info.left >= img.right - 1,
                 stacked: title.bottom < facts.top && facts.bottom < globe.top,
-                overflow: content.scrollHeight - content.clientHeight,
+                overflowX: content.scrollWidth - content.clientWidth,
+                overflowY: content.scrollHeight - content.clientHeight,
                 globeW: Math.round(globe.width),
                 globeH: Math.round(globe.height),
             };
         })()`)) as {
             sideBySide: boolean;
             stacked: boolean;
-            overflow: number;
+            overflowX: number;
+            overflowY: number;
             globeW: number;
             globeH: number;
         };
         expect(landscape.sideBySide).toBe(true);
         expect(landscape.stacked).toBe(true);
-        expect(landscape.overflow).toBeLessThanOrEqual(1);
+        expect(landscape.overflowX).toBeLessThanOrEqual(0);
+        expect(landscape.overflowY).toBeLessThanOrEqual(1);
         expect(Math.abs(landscape.globeW - landscape.globeH)).toBeLessThanOrEqual(1);
     }
 
