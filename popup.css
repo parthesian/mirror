@@ -50,18 +50,50 @@
     --pop-night: 0.62;
     --pop-globe-filter: grayscale(1) contrast(1.08) brightness(0.95);
     --pop-grain-opacity: 0;
-    --fb-housing-bg: color-mix(in srgb, var(--bg) 78%, var(--ink) 22%);
-    --fb-housing-border: color-mix(in srgb, var(--ink) 22%, transparent);
-    --fb-housing-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
-    --fb-tile-top: #bcbcbc;
-    --fb-tile-top-edge: #b3b3b3;
-    --fb-tile-bot: #ababab;
-    --fb-tile-bot-edge: #b6b6b6;
-    --fb-tile-border: rgba(40, 40, 40, 0.18);
-    --fb-hinge: rgba(28, 28, 28, 0.34);
-    --fb-ink: #1e1e1e;
-    --fb-pip: rgba(51, 51, 51, 0.24);
-    --fb-pip-active: rgba(28, 28, 28, 0.85);
+    --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    --font-lcd: 'Share Tech Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+    /* Camera strip tokens — Exposure 0 (neutral 18% gray) */
+    --cs-rail-bg: #8e8e8e;
+    --cs-rail-border: rgba(24, 24, 24, 0.24);
+    --cs-rail-hole: #a8a8a8;
+    --cs-rail-hole-border: rgba(24, 24, 24, 0.28);
+    --cs-rail-ink: #171717;
+    --cs-rail-ink-dim: rgba(23, 23, 23, 0.62);
+    --cs-rail-glow: none;
+
+    --cs-vf-bg: #9aa295;
+    --cs-vf-border: rgba(22, 30, 22, 0.34);
+    --cs-vf-ink: #172017;
+    --cs-vf-ink-dim: rgba(23, 32, 23, 0.56);
+    --cs-vf-glow: none;
+    --cs-vf-lock: #1d5c32;
+
+    --cs-db-bg: rgba(0, 0, 0, 0.08);
+    --cs-db-border: rgba(0, 0, 0, 0.14);
+    --cs-db-ink: #8f2d06;
+    --cs-db-glow: 0 0 6px rgba(180, 60, 10, 0.22);
+    --cs-db-tag: rgba(34, 34, 34, 0.5);
+
+    --cs-ct-bg: rgba(255, 255, 255, 0.14);
+    --cs-ct-border: rgba(28, 28, 28, 0.28);
+    --cs-ct-ink: #1a1a1a;
+    --cs-ct-ink-dim: rgba(26, 26, 26, 0.65);
+    --cs-ct-pencil: #b52a19;
+
+    --cs-lens-bg: linear-gradient(90deg, #8e8e8e 0%, #c6c6c6 26%, #d4d4d4 50%, #c6c6c6 74%, #8e8e8e 100%);
+    --cs-lens-knurl: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0 1px, rgba(255, 255, 255, 0.25) 1px 2px, transparent 2px 4px);
+    --cs-lens-border: rgba(20, 20, 20, 0.32);
+    --cs-lens-ink: #141414;
+    --cs-lens-tick: rgba(20, 20, 20, 0.5);
+    --cs-lens-index: #b52a19;
+
+    --cs-pick-bg: rgba(220, 220, 220, 0.78);
+    --cs-pick-border: rgba(34, 34, 34, 0.2);
+    --cs-pick-ink: rgba(28, 28, 28, 0.68);
+    --cs-pick-active-bg: #222222;
+    --cs-pick-active-ink: #f2f2f2;
+
     background: var(--bg);
     color: var(--ink);
 }
@@ -76,18 +108,48 @@ body.exposure--1 .pop-surface {
     --pop-night: 0.88;
     --pop-globe-filter: grayscale(1) contrast(1.16) brightness(0.74);
     --pop-grain-opacity: 0.18;
-    --fb-housing-bg: rgba(8, 5, 3, 0.78);
-    --fb-housing-border: rgba(244, 236, 226, 0.13);
-    --fb-housing-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(244, 236, 226, 0.05);
-    --fb-tile-top: #261d17;
-    --fb-tile-top-edge: #1d1611;
-    --fb-tile-bot: #16100c;
-    --fb-tile-bot-edge: #201812;
-    --fb-tile-border: rgba(244, 236, 226, 0.08);
-    --fb-hinge: rgba(4, 2, 1, 0.78);
-    --fb-ink: #f4ece2;
-    --fb-pip: rgba(244, 236, 226, 0.22);
-    --fb-pip-active: rgba(244, 236, 226, 0.82);
+
+    /* Exposure -1 (warm darkroom) */
+    --cs-rail-bg: #120b07;
+    --cs-rail-border: rgba(236, 160, 82, 0.2);
+    --cs-rail-hole: #261b13;
+    --cs-rail-hole-border: rgba(0, 0, 0, 0.65);
+    --cs-rail-ink: #f09c46;
+    --cs-rail-ink-dim: rgba(240, 156, 70, 0.68);
+    --cs-rail-glow: 0 0 7px rgba(240, 148, 56, 0.36);
+
+    --cs-vf-bg: #070b08;
+    --cs-vf-border: rgba(110, 240, 154, 0.22);
+    --cs-vf-ink: #72f29d;
+    --cs-vf-ink-dim: rgba(114, 242, 157, 0.52);
+    --cs-vf-glow: 0 0 8px rgba(110, 240, 154, 0.52);
+    --cs-vf-lock: #72f29d;
+
+    --cs-db-bg: rgba(9, 5, 3, 0.55);
+    --cs-db-border: rgba(255, 126, 46, 0.18);
+    --cs-db-ink: #ff7a24;
+    --cs-db-glow: 0 0 9px rgba(255, 108, 24, 0.72), 0 0 18px rgba(255, 80, 10, 0.28);
+    --cs-db-tag: rgba(244, 236, 226, 0.38);
+
+    --cs-ct-bg: rgba(9, 6, 4, 0.62);
+    --cs-ct-border: rgba(244, 236, 226, 0.2);
+    --cs-ct-ink: #f4ece2;
+    --cs-ct-ink-dim: rgba(244, 236, 226, 0.58);
+    --cs-ct-pencil: #eb5e3d;
+
+    --cs-lens-bg: linear-gradient(90deg, #0e0a08 0%, #241d18 28%, #2e2620 50%, #241d18 72%, #0e0a08 100%);
+    --cs-lens-knurl: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.72) 0 1px, rgba(255, 236, 214, 0.11) 1px 2px, transparent 2px 4px);
+    --cs-lens-border: rgba(244, 236, 226, 0.16);
+    --cs-lens-ink: #f2e8dc;
+    --cs-lens-tick: rgba(244, 236, 226, 0.44);
+    --cs-lens-index: #e64d33;
+
+    --cs-pick-bg: rgba(16, 11, 8, 0.78);
+    --cs-pick-border: rgba(244, 236, 226, 0.16);
+    --cs-pick-ink: rgba(244, 236, 226, 0.66);
+    --cs-pick-active-bg: #f4ece2;
+    --cs-pick-active-ink: #1a120d;
+
     background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
 }
@@ -97,18 +159,47 @@ body.exposure-1 .pop-surface {
     --pop-halo-scale: 0.22;
     --pop-night: 0.54;
     --pop-globe-filter: grayscale(1) contrast(1.1) brightness(0.98);
-    --fb-housing-bg: #eeeeee;
-    --fb-housing-border: rgba(0, 0, 0, 0.11);
-    --fb-housing-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
-    --fb-tile-top: #ffffff;
-    --fb-tile-top-edge: #f7f7f7;
-    --fb-tile-bot: #f1f1f1;
-    --fb-tile-bot-edge: #fafafa;
-    --fb-tile-border: rgba(0, 0, 0, 0.10);
-    --fb-hinge: rgba(0, 0, 0, 0.14);
-    --fb-ink: #111111;
-    --fb-pip: rgba(0, 0, 0, 0.18);
-    --fb-pip-active: rgba(0, 0, 0, 0.78);
+
+    /* Exposure 1 (bright gallery paper) */
+    --cs-rail-bg: #f3f3f3;
+    --cs-rail-border: rgba(0, 0, 0, 0.14);
+    --cs-rail-hole: #ffffff;
+    --cs-rail-hole-border: rgba(0, 0, 0, 0.18);
+    --cs-rail-ink: #0d0d0d;
+    --cs-rail-ink-dim: rgba(0, 0, 0, 0.54);
+    --cs-rail-glow: none;
+
+    --cs-vf-bg: #f3f5f3;
+    --cs-vf-border: rgba(0, 0, 0, 0.16);
+    --cs-vf-ink: #0b0d0b;
+    --cs-vf-ink-dim: rgba(0, 0, 0, 0.48);
+    --cs-vf-glow: none;
+    --cs-vf-lock: #197a46;
+
+    --cs-db-bg: #fafafa;
+    --cs-db-border: rgba(0, 0, 0, 0.1);
+    --cs-db-ink: #c93b06;
+    --cs-db-glow: 0 0 6px rgba(215, 68, 12, 0.18);
+    --cs-db-tag: rgba(0, 0, 0, 0.42);
+
+    --cs-ct-bg: #ffffff;
+    --cs-ct-border: rgba(0, 0, 0, 0.2);
+    --cs-ct-ink: #111111;
+    --cs-ct-ink-dim: rgba(0, 0, 0, 0.56);
+    --cs-ct-pencil: #c9321c;
+
+    --cs-lens-bg: linear-gradient(90deg, #e6e6e6 0%, #f9f9f9 28%, #ffffff 50%, #f9f9f9 72%, #e6e6e6 100%);
+    --cs-lens-knurl: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 1px, rgba(255, 255, 255, 0.8) 1px 2px, transparent 2px 4px);
+    --cs-lens-border: rgba(0, 0, 0, 0.16);
+    --cs-lens-ink: #111111;
+    --cs-lens-tick: rgba(0, 0, 0, 0.4);
+    --cs-lens-index: #c9321c;
+
+    --cs-pick-bg: rgba(246, 246, 246, 0.86);
+    --cs-pick-border: rgba(0, 0, 0, 0.14);
+    --cs-pick-ink: rgba(0, 0, 0, 0.58);
+    --cs-pick-active-bg: #111111;
+    --cs-pick-active-ink: #ffffff;
 }
 
 .pop-surface::after {

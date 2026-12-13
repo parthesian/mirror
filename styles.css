@@ -947,148 +947,445 @@ body.exposure-1 .scroll-loading p {
     min-width: 0;
 }
 
-/* Split-flap metadata strip: mobile portrait only */
-.modal-flipboard {
+/* Camera-inspired metadata strips + mock switcher: mobile portrait only */
+.modal-camera-strip,
+.cs-picker {
     display: none;
 }
 
-.fb-bar {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(var(--fb-cols, 24), minmax(0, 1fr));
-    gap: 2px;
-    padding: 5px;
-    border-radius: 4px;
-    background: var(--fb-housing-bg);
-    border: 1px solid var(--fb-housing-border);
-    box-shadow: var(--fb-housing-shadow);
-}
-
-.fb-cell {
+/* --- 1. Film-edge rebate rail --- */
+.cs-rail {
     position: relative;
-    height: 22px;
-    perspective: 140px;
-    font-family: var(--font-label);
-    font-size: clamp(0.56rem, 2.75vw, 0.7rem);
-    font-weight: 500;
-    line-height: 1;
-    color: var(--fb-ink);
-    user-select: none;
-}
-
-.fb-half {
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 50%;
+    width: 100%;
+    border-radius: 3px;
+    background: var(--cs-rail-bg);
+    border: 1px solid var(--cs-rail-border);
     overflow: hidden;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
+    padding: 5px 0;
 }
 
-.fb-top-next,
-.fb-flap-top {
-    top: 0;
-    border-radius: 2px 2px 0 0;
-    background: linear-gradient(180deg, var(--fb-tile-top) 0%, var(--fb-tile-top-edge) 100%);
-    box-shadow: inset 1px 0 0 var(--fb-tile-border), inset -1px 0 0 var(--fb-tile-border), inset 0 1px 0 var(--fb-tile-border);
+.cs-rail-sprockets {
+    height: 6px;
+    margin: 0 6px;
+    background-image: repeating-linear-gradient(
+        90deg,
+        var(--cs-rail-hole) 0 10px,
+        transparent 10px 18px
+    );
+    opacity: 0.9;
+    border-radius: 1px;
 }
 
-.fb-bot-curr,
-.fb-flap-bot {
-    bottom: 0;
-    border-radius: 0 0 2px 2px;
-    background: linear-gradient(180deg, var(--fb-tile-bot) 0%, var(--fb-tile-bot-edge) 100%);
-    box-shadow: inset 1px 0 0 var(--fb-tile-border), inset -1px 0 0 var(--fb-tile-border), inset 0 -1px 0 var(--fb-tile-border);
+.cs-rail.is-120 .cs-rail-sprockets {
+    height: 2px;
+    margin: 2px 10px;
+    background-image: repeating-linear-gradient(
+        90deg,
+        var(--cs-rail-ink-dim) 0 14px,
+        transparent 14px 22px
+    );
+    opacity: 0.32;
 }
 
-.fb-top-next {
-    z-index: 1;
+.cs-rail-viewport {
+    overflow: hidden;
+    padding: 6px 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 
-.fb-bot-curr {
-    z-index: 1;
-}
-
-.fb-flap-top {
-    z-index: 3;
-    transform-origin: 50% 100%;
+.cs-rail-marquee {
+    display: flex;
+    width: max-content;
+    animation: cs-marquee 18s linear infinite;
     will-change: transform;
 }
 
-.fb-flap-bot {
-    z-index: 2;
-    transform-origin: 50% 0%;
-    transform: rotateX(90deg);
-    will-change: transform;
+.cs-rail.is-static .cs-rail-marquee {
+    animation: none;
+    width: 100%;
+    justify-content: center;
 }
 
-.fb-cell.is-flipping .fb-flap-bot {
-    z-index: 4;
+.cs-rail-run {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding-right: 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--cs-rail-ink);
+    text-shadow: var(--cs-rail-glow);
+    white-space: nowrap;
 }
 
-.fb-glyph {
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 200%;
+.cs-rail-tok.is-badge {
+    padding: 1px 4px;
+    border: 1px solid var(--cs-rail-ink-dim);
+    border-radius: 2px;
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+}
+
+.cs-rail-tok.is-frame {
+    font-weight: 500;
+    letter-spacing: 0.18em;
+}
+
+.cs-rail-sep {
+    color: var(--cs-rail-ink-dim);
+}
+
+@keyframes cs-marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+/* --- 2. SLR viewfinder segmented-LCD readout --- */
+.cs-vf {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 3px;
+    background: var(--cs-vf-bg);
+    border: 1px solid var(--cs-vf-border);
+    box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.32);
+    font-family: var(--font-lcd);
+    color: var(--cs-vf-ink);
+    text-shadow: var(--cs-vf-glow);
+}
+
+.cs-vf-lock {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--cs-vf-lock);
+    box-shadow: var(--cs-vf-glow);
+}
+
+.cs-vf-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-around;
+    gap: 0.5rem;
+    overflow: hidden;
+}
+
+.cs-vf-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.28rem;
+    white-space: nowrap;
+    padding: 1px 4px;
+    border-bottom: 1.5px solid transparent;
+}
+
+.cs-vf-lbl {
+    font-size: 0.52rem;
+    letter-spacing: 0.08em;
+    color: var(--cs-vf-ink-dim);
+}
+
+.cs-vf-val {
+    font-size: 0.78rem;
+    letter-spacing: 0.07em;
+}
+
+.cs-vf-item.is-active {
+    border-bottom-color: var(--cs-vf-ink);
+    animation: cs-lcd-blink 0.72s steps(2, end) infinite;
+}
+
+.cs-vf-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    flex-shrink: 0;
+    font-size: 0.5rem;
+    color: var(--cs-vf-ink-dim);
+}
+
+.cs-vf-meter i {
+    display: block;
+    width: 1.5px;
+    height: 5px;
+    background: currentColor;
+}
+
+@keyframes cs-lcd-blink {
+    0%, 55% { opacity: 1; }
+    56%, 100% { opacity: 0.26; }
+}
+
+/* --- 3. Point-and-shoot quartz dateback --- */
+.cs-db {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 11px;
+    border-radius: 3px;
+    background: var(--cs-db-bg);
+    border: 1px solid var(--cs-db-border);
+}
+
+.cs-db-tag {
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    letter-spacing: 0.2em;
+    color: var(--cs-db-tag);
+    flex-shrink: 0;
+}
+
+.cs-db-text {
+    font-family: var(--font-lcd);
+    font-size: 0.88rem;
+    letter-spacing: 0.16em;
+    color: var(--cs-db-ink);
+    text-shadow: var(--cs-db-glow);
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    opacity: 0;
+    transition: opacity 320ms ease;
+}
+
+.cs-db-text.is-lit {
+    opacity: 1;
+}
+
+.cs-db-text.is-fading {
+    opacity: 0;
+}
+
+/* --- 4. Contact sheet frame row --- */
+.cs-contact {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cs-contact-edge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.16em;
+    color: var(--cs-ct-ink-dim);
+}
+
+.cs-contact-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cs-cells, 4), minmax(0, 1fr));
+    gap: 5px;
+}
+
+.cs-contact-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.cs-contact-num {
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.12em;
+    color: var(--cs-ct-ink-dim);
+    padding-left: 2px;
+}
+
+.cs-contact-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
     justify-content: center;
-    letter-spacing: 0;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 5px 4px;
+    border-radius: 2px;
+    background: var(--cs-ct-bg);
+    border: 1px solid var(--cs-ct-border);
+    color: var(--cs-ct-ink);
 }
 
-.fb-top-next .fb-glyph,
-.fb-flap-top .fb-glyph {
-    top: 0;
+.cs-contact-top {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.fb-bot-curr .fb-glyph,
-.fb-flap-bot .fb-glyph {
-    bottom: 0;
+.cs-contact-sub {
+    font-family: var(--font-mono);
+    font-size: 0.47rem;
+    letter-spacing: 0.04em;
+    color: var(--cs-ct-ink-dim);
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.fb-hinge {
+.cs-contact-pencil {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 1px;
-    margin-top: -0.5px;
-    background: var(--fb-hinge);
-    z-index: 5;
+    inset: -5px -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 10px);
+    fill: none;
+    stroke: var(--cs-ct-pencil);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 290;
+    stroke-dashoffset: 290;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease, stroke-dashoffset 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cs-contact-cell.is-marked .cs-contact-pencil {
+    opacity: 0.92;
+    stroke-dashoffset: 0;
+}
+
+/* --- 5. Knurled lens barrel ring --- */
+.cs-lens {
+    position: relative;
+    width: 100%;
+    border-radius: 3px;
+    background: var(--cs-lens-bg);
+    border: 1px solid var(--cs-lens-border);
+    overflow: hidden;
+}
+
+.cs-lens-knurl {
+    height: 5px;
+    background-image: var(--cs-lens-knurl);
+    border-bottom: 1px solid var(--cs-lens-border);
+}
+
+.cs-lens-knurl--bot {
+    border-bottom: 0;
+    border-top: 1px solid var(--cs-lens-border);
+}
+
+.cs-lens-index {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--cs-lens-index);
+    z-index: 3;
     pointer-events: none;
 }
 
-.fb-pips {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 0 2px;
-}
-
-.fb-pip {
-    width: 10px;
-    height: 1.5px;
-    border-radius: 1px;
-    background: var(--fb-pip);
-    transition: background var(--dur-fast) var(--ease);
-}
-
-.fb-pip.is-active {
-    background: var(--fb-pip-active);
-}
-
-.fb-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
+.cs-lens-scale {
     overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+    padding: 8px 0 6px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+.cs-lens-track {
+    display: flex;
+    width: max-content;
+    animation: cs-marquee 20s linear infinite;
+    will-change: transform;
+}
+
+.cs-lens.is-static .cs-lens-track {
+    animation: none;
+    width: 100%;
+    justify-content: center;
+}
+
+.cs-lens-run {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+    padding-right: 1.5rem;
+}
+
+.cs-lens-val {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+.cs-lens-ticks {
+    width: 34px;
+    height: 4px;
+    background-image: repeating-linear-gradient(
+        90deg,
+        var(--cs-lens-tick) 0 1px,
+        transparent 1px 6px
+    );
+}
+
+.cs-lens-engraved {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    color: var(--cs-lens-ink);
     white-space: nowrap;
+}
+
+/* --- Mock-only floating variant switcher --- */
+.cs-pick-btn {
+    appearance: none;
     border: 0;
+    background: transparent;
+    color: var(--cs-pick-ink);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+}
+
+.cs-pick-btn.is-active {
+    background: var(--cs-pick-active-bg);
+    color: var(--cs-pick-active-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cs-rail-marquee,
+    .cs-lens-track,
+    .cs-vf-item.is-active {
+        animation: none;
+    }
 }
 
 /* Error message */
@@ -2452,18 +2749,20 @@ body.exposure-1 .btn-secondary {
     .modal-info {
         width: 100%;
         margin: 0 auto;
-        padding: 1.75rem 0 1.4rem;
+        padding: 1.1rem 0 1.4rem;
         flex: 0 0 auto;
     }
 
     .modal-details {
-        gap: 0.9rem;
+        gap: 1.5rem;
     }
 
-    .modal-flipboard:not(.hidden) {
-        display: flex;
-        flex-direction: column;
-        gap: 0.45rem;
+    .modal-place {
+        display: none;
+    }
+
+    .modal-camera-strip:not(.hidden) {
+        display: block;
         width: 100%;
     }
 
@@ -2471,7 +2770,7 @@ body.exposure-1 .btn-secondary {
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding-top: 0.85rem;
+        padding-top: 0.45rem;
         gap: 0;
     }
 
@@ -2480,8 +2779,25 @@ body.exposure-1 .btn-secondary {
     }
 
     .modal-globe-frame {
-        --pop-globe-size: clamp(98px, 28vw, 114px);
+        --pop-globe-size: clamp(100px, 28vw, 114px);
         margin: 0 auto;
+    }
+
+    .cs-picker:not(.hidden) {
+        position: fixed;
+        left: 50%;
+        bottom: max(12px, env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        z-index: 10;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--cs-pick-bg);
+        border: 1px solid var(--cs-pick-border);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
     }
 }
 

@@ -21,9 +21,10 @@ class Modal {
         this.globeContainer = document.getElementById('modal-globe');
         this.modalDetails = this.modal?.querySelector('.modal-details');
         this.modalMetadata = this.modal?.querySelector('.modal-metadata');
-        this.modalFlipboardEl = document.getElementById('modal-flipboard');
-        this.flipboard = window.ModalFlipboard && this.modalFlipboardEl
-            ? new window.ModalFlipboard(this.modalFlipboardEl)
+        this.modalStripEl = document.getElementById('modal-camera-strip');
+        this.modalStripPickerEl = document.getElementById('modal-strip-picker');
+        this.cameraStrip = window.CameraStrip && this.modalStripEl
+            ? new window.CameraStrip(this.modalStripEl, this.modalStripPickerEl)
             : null;
         this.modalGlobeFrame = this.modal?.querySelector('.modal-globe-frame');
         this.modalContent = this.modal?.querySelector('.modal-content');
@@ -243,7 +244,7 @@ class Modal {
     _onOverlayClosed() {
         this.currentImageId = null;
         this.isNavigating = false;
-        this.flipboard?.stop();
+        this.cameraStrip?.stop();
         this.clearPhotoPlacement();
         this.hideModalGlobe();
         this.clearPhotoMotion();
@@ -259,7 +260,8 @@ class Modal {
         if (!target || !target.closest) return false;
         return Boolean(
             target.closest('#modal-image') ||
-            target.closest('#modal-globe')
+            target.closest('#modal-globe') ||
+            target.closest('#modal-strip-picker')
         );
     }
 
@@ -386,8 +388,12 @@ class Modal {
         Modal.fillFact(this.modalCameraRow, this.modalCameraName, camera);
         Modal.fillFact(this.modalFilmRow, this.modalFilmName, film);
 
-        this.flipboard?.setLines([country, timestamp, camera, film], {
-            active: this.isVerticalModal()
+        const idx = typeof this.imageService.getImageIndex === 'function'
+            ? this.imageService.getImageIndex(image.id)
+            : 0;
+        this.cameraStrip?.render(image, {
+            active: this.isVerticalModal(),
+            frameNumber: idx >= 0 ? idx + 1 : 1
         });
 
         this.modalDetails?.classList.remove('is-pending');
@@ -451,7 +457,7 @@ class Modal {
             this.applyPhotoPlacement(image);
         }
         this.syncModalGlobeSize();
-        this.flipboard?.setActive(this.isVerticalModal());
+        this.cameraStrip?.setActive(this.isVerticalModal());
         this.reclampPhotoZoom();
     }
 
