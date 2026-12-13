@@ -489,3 +489,64 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
 
     await context.close();
 });
+
+test('intro veil plays once per session without blocking or overflow, and fades quietly under reduced motion', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+
+    await page.goto('/?mock=1', { waitUntil: 'domcontentloaded' });
+    const veil = page.locator('#intro-veil');
+    await expect(veil).toBeVisible();
+
+    const active = (await page.evaluate(`(() => {
+        const el = document.getElementById('intro-veil');
+        const path = el?.querySelector('.intro-veil-path');
+        return {
+            pointerEvents: el ? getComputedStyle(el).pointerEvents : null,
+            pathAnimation: path ? getComputedStyle(path).animationName : null,
+            overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+    })()`)) as {
+        pointerEvents: string | null;
+        pathAnimation: string | null;
+        overflowX: number;
+    };
+    expect(active.pointerEvents).toBe('none');
+    expect(active.pathAnimation).toBe('intro-mark-draw');
+    expect(active.overflowX).toBeLessThanOrEqual(0);
+
+    await expect(veil).toHaveCount(0, { timeout: 4000 });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(veil).toHaveCount(0);
+    await context.close();
+
+    const reducedContext = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        reducedMotion: 'reduce',
+    });
+    const reducedPage = await reducedContext.newPage();
+    await reducedPage.goto('/?mock=1', { waitUntil: 'domcontentloaded' });
+    const reducedVeil = reducedPage.locator('#intro-veil');
+    await expect(reducedVeil).toBeVisible();
+
+    const reducedState = (await reducedPage.evaluate(`(() => {
+        const path = document.querySelector('#intro-veil .intro-veil-path');
+        return {
+            pathAnimation: path ? getComputedStyle(path).animationName : null,
+            fillOpacity: path ? getComputedStyle(path).fillOpacity : null,
+        };
+    })()`)) as {
+        pathAnimation: string | null;
+        fillOpacity: string | null;
+    };
+    expect(reducedState.pathAnimation).toBe('none');
+    expect(Number(reducedState.fillOpacity)).toBeGreaterThan(0.5);
+
+    await expect(reducedVeil).toHaveCount(0, { timeout: 2500 });
+    await reducedContext.close();
+});
