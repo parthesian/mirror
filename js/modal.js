@@ -254,7 +254,8 @@ class Modal {
         if (!target || !target.closest) return false;
         return Boolean(
             target.closest('#modal-image') ||
-            target.closest('#modal-globe')
+            target.closest('#modal-globe') ||
+            target.closest('#logo-mock-picker')
         );
     }
 

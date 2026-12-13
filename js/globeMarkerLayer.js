@@ -63,7 +63,8 @@ void main() {
 }`;
 
     function markerSize(altitude) {
-        return SIZE * Math.min(Math.max(altitude, 0) / FIT_ALTITUDE, 1);
+        const base = root.LogoMock?.isMarkerVariant?.() ? 0.074 : SIZE;
+        return base * Math.min(Math.max(altitude, 0) / FIT_ALTITUDE, 1);
     }
 
     function drawMarker(ctx, cx) {
@@ -89,9 +90,48 @@ void main() {
         ctx.fill();
     }
 
+    function drawFilmMark(ctx, cx, cy, scale) {
+        const pathData = root.LogoMock?.MARK_PATH;
+        if (!pathData || typeof Path2D !== 'function') {
+            drawMarker(ctx, cx);
+            return;
+        }
+        const path = new Path2D(pathData);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.translate(-260, -310);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(12, 12, 12, 0.92)';
+        ctx.lineWidth = 52;
+        ctx.stroke(path);
+        ctx.fillStyle = 'rgba(246, 240, 232, 0.98)';
+        ctx.fill(path);
+        ctx.restore();
+    }
+
     /** Left cell: a single place. Right cell: the same mark with a cluster ring. */
-    function markerAtlas() {
+    function markerAtlas(useFilmMark) {
         const canvas = document.createElement('canvas');
+        if (useFilmMark && root.LogoMock?.MARK_PATH) {
+            canvas.width = 256;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            drawFilmMark(ctx, 64, 64, 0.19);
+            drawFilmMark(ctx, 192, 64, 0.148);
+            ctx.strokeStyle = 'rgba(12, 12, 12, 0.72)';
+            ctx.lineWidth = 5.4;
+            ctx.beginPath();
+            ctx.arc(192, 64, 56, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(246, 240, 232, 0.86)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(192, 64, 56, 0, Math.PI * 2);
+            ctx.stroke();
+            return canvas;
+        }
         canvas.width = 128;
         canvas.height = 64;
         const ctx = canvas.getContext('2d');
@@ -359,10 +399,11 @@ void main() {
                 });
                 state.buffer = gl.createBuffer();
                 state.texture = gl.createTexture();
+                state.atlasFilmMark = Boolean(root.LogoMock?.isMarkerVariant?.());
                 gl.bindTexture(gl.TEXTURE_2D, state.texture);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
                 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, markerAtlas());
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, markerAtlas(state.atlasFilmMark));
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -374,7 +415,13 @@ void main() {
                 gl.deleteTexture(state.texture);
                 state.map = null;
             },
-            prerender(_gl, args) {
+            prerender(gl, args) {
+                const wantFilmMark = Boolean(root.LogoMock?.isMarkerVariant?.());
+                if (state.texture && wantFilmMark !== state.atlasFilmMark) {
+                    state.atlasFilmMark = wantFilmMark;
+                    gl.bindTexture(gl.TEXTURE_2D, state.texture);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, markerAtlas(wantFilmMark));
+                }
                 if (!state.levels.size) return;
                 const matrix = args.modelViewProjectionMatrix;
                 const cam = root.GlobeGl.camera(matrix);

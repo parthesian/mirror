@@ -3782,3 +3782,283 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
         max-width: none;
     }
 }
+
+/* --- Film mark placement mock (?logo=header|hub|intro|marker|popup|colophon) --- */
+.logo-mark {
+    display: block;
+    flex-shrink: 0;
+    color: currentColor;
+}
+
+.logo-header-mark,
+.logo-globe-corner,
+.logo-hub-mark,
+.logo-popup-seal,
+.logo-colophon {
+    display: none;
+}
+
+/* 1. Header lockup + quiet globe explorer corner mark */
+body[data-logo-variant="header"] .header h1 {
+    gap: 0.62rem;
+}
+
+body[data-logo-variant="header"] .logo-header-mark {
+    display: block;
+    width: 19px;
+    height: 23px;
+    opacity: 0.84;
+    transform: translateY(-0.5px);
+}
+
+body[data-logo-variant="header"] .logo-globe-corner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: auto;
+    width: var(--pop-control, 40px);
+    height: var(--pop-control, 40px);
+    color: var(--pop-ink, #f4ece2);
+    opacity: 0.62;
+    pointer-events: none;
+}
+
+body[data-logo-variant="header"] .logo-globe-corner .logo-mark {
+    width: 18px;
+    height: 22px;
+}
+
+/* 2. Floating control orb emblem */
+body[data-logo-variant="hub"] .control-menu.collapsed .logo-hub-mark {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 22px;
+    transform: translate(-50%, -50%);
+    opacity: 0.88;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+body[data-logo-variant="hub"] .control-menu:not(.collapsed) .logo-hub-mark {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 22px;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+/* 3. Ephemeral darkroom intro entrance */
+.logo-intro-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 10040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg, #000000);
+    color: var(--ink, #ffffff);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+body.exposure--1 .logo-intro-veil {
+    background: #140e0a radial-gradient(95% 70% at 50% 44%, #261b14 0%, #140e0a 72%);
+    color: #f4ece2;
+}
+
+.logo-intro-svg {
+    width: clamp(54px, 14vw, 72px);
+    height: auto;
+    overflow: visible;
+}
+
+.logo-intro-path {
+    fill-opacity: 0;
+    stroke-dasharray: var(--mark-len, 3200);
+    stroke-dashoffset: var(--mark-len, 3200);
+}
+
+.logo-intro-veil.is-playing {
+    visibility: visible;
+    animation: logo-veil-out 2500ms cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.logo-intro-veil.is-playing .logo-intro-path {
+    animation: logo-mark-draw 2500ms cubic-bezier(0.37, 0, 0.22, 1) forwards;
+}
+
+@keyframes logo-mark-draw {
+    0% {
+        stroke-dashoffset: var(--mark-len, 3200);
+        stroke-opacity: 0.9;
+        fill-opacity: 0;
+    }
+    46% {
+        stroke-dashoffset: 0;
+        stroke-opacity: 0.9;
+        fill-opacity: 0;
+    }
+    66% {
+        stroke-dashoffset: 0;
+        stroke-opacity: 0;
+        fill-opacity: 0.92;
+    }
+    100% {
+        stroke-dashoffset: 0;
+        stroke-opacity: 0;
+        fill-opacity: 0.92;
+    }
+}
+
+@keyframes logo-veil-out {
+    0%, 74% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo-intro-veil.is-playing {
+        animation: logo-veil-out 1150ms ease-out forwards;
+    }
+    .logo-intro-veil.is-playing .logo-intro-path {
+        animation: none;
+        stroke-dashoffset: 0;
+        stroke-opacity: 0;
+        fill-opacity: 0.9;
+    }
+}
+
+/* 5. Photo popup printmaker's seal */
+body[data-logo-variant="popup"] .logo-popup-seal {
+    display: flex;
+    align-items: center;
+    padding-top: 0.35rem;
+    color: var(--pop-ink, currentColor);
+    opacity: 0.34;
+    pointer-events: none;
+}
+
+body[data-logo-variant="popup"] .logo-popup-seal .logo-mark {
+    width: 17px;
+    height: 21px;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+    body[data-logo-variant="popup"] .logo-popup-seal {
+        justify-content: center;
+        padding-top: 0.15rem;
+    }
+}
+
+/* 6. Quiet museum-catalog footer colophon */
+body[data-logo-variant="colophon"] .logo-colophon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 3.75rem 1rem 4.75rem;
+    color: var(--ink, #333);
+}
+
+body[data-logo-variant="colophon"] .logo-colophon::before {
+    content: '';
+    width: 28px;
+    height: 1px;
+    margin-bottom: 0.5rem;
+    background: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.logo-colophon-mark {
+    width: 24px;
+    height: 29px;
+    opacity: 0.68;
+}
+
+.logo-colophon-text {
+    font-family: var(--font-label, 'Jost', sans-serif);
+    font-size: 0.62rem;
+    font-weight: 400;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    opacity: 0.46;
+}
+
+/* Mock-only floating placement picker */
+.logo-picker {
+    position: fixed;
+    left: 50%;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 10050;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface, rgba(16, 16, 16, 0.78)) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink, #333) 18%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    max-width: calc(100vw - 16px);
+}
+
+.logo-pick-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: color-mix(in srgb, var(--ink, #333) 68%, transparent);
+    font-family: var(--font-label, 'Jost', sans-serif);
+    font-size: 0.58rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 140ms ease, color 140ms ease;
+}
+
+.logo-pick-btn.is-active {
+    background: var(--ink, #333);
+    color: var(--on-ink, #fff);
+}
+
+.logo-pick-replay {
+    display: none;
+    padding: 4px 7px;
+    font-size: 0.68rem;
+    letter-spacing: 0;
+}
+
+.logo-pick-replay.is-visible {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 480px) {
+    .logo-pick-btn {
+        font-size: 0.52rem;
+        letter-spacing: 0.08em;
+        padding: 4px 6px;
+    }
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+    body:has(.logo-picker) .control-menu.collapsed:not(.is-docked) .cm-hub {
+        bottom: 3.6rem;
+    }
+}
