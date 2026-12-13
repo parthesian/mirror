@@ -261,6 +261,7 @@ class Modal {
         return Boolean(
             target.closest('#modal-image') ||
             target.closest('#modal-globe') ||
+            target.closest('.cs-orbit-ring') ||
             target.closest('#modal-strip-picker')
         );
     }
@@ -1509,7 +1510,7 @@ class Modal {
                 multiTouch: e.touches.length > 1,
                 zoomed: Modal.isPageZoomed() || this.isPhotoZoomed(),
                 onImage: Boolean(e.target.closest?.('#modal-image')),
-                onGlobe: Boolean(e.target.closest?.('#modal-globe')),
+                onGlobe: Boolean(e.target.closest?.('#modal-globe') || e.target.closest?.('.cs-orbit-ring')),
                 startScroll: surface.scrollTop || 0
             };
             this._photoGesture = gesture;

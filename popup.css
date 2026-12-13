@@ -94,6 +94,10 @@
     --cs-pick-active-bg: #222222;
     --cs-pick-active-ink: #f2f2f2;
 
+    --cs-edge-ink: var(--pop-ink-dim);
+    --cs-edge-dim: var(--pop-ink-soft);
+    --cs-edge-glow: none;
+
     background: var(--bg);
     color: var(--ink);
 }
@@ -150,6 +154,10 @@ body.exposure--1 .pop-surface {
     --cs-pick-active-bg: #f4ece2;
     --cs-pick-active-ink: #1a120d;
 
+    --cs-edge-ink: rgba(235, 164, 92, 0.86);
+    --cs-edge-dim: rgba(235, 164, 92, 0.46);
+    --cs-edge-glow: 0 0 8px rgba(235, 152, 68, 0.22);
+
     background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
 }
@@ -200,6 +208,10 @@ body.exposure-1 .pop-surface {
     --cs-pick-ink: rgba(0, 0, 0, 0.58);
     --cs-pick-active-bg: #111111;
     --cs-pick-active-ink: #ffffff;
+
+    --cs-edge-ink: var(--pop-ink-dim);
+    --cs-edge-dim: var(--pop-ink-soft);
+    --cs-edge-glow: none;
 }
 
 .pop-surface::after {

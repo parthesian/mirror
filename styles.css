@@ -949,8 +949,381 @@ body.exposure-1 .scroll-loading p {
 
 /* Camera-inspired metadata strips + mock switcher: mobile portrait only */
 .modal-camera-strip,
-.cs-picker {
+.cs-picker,
+.cs-orbit-ring {
     display: none;
+}
+
+/* --- Calm ephemeral variants (no box, fill, or border; pure Jost caps on surface) --- */
+.cs-calm-text {
+    font-family: var(--font-label);
+    font-size: var(--pop-label-size);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: var(--pop-label-track);
+    text-transform: uppercase;
+    color: var(--pop-ink-dim);
+    text-align: center;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cs-calm-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    overflow: visible;
+}
+
+.cs-calm-static {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+}
+
+/* Calm 1. Focus rack: bokeh blur + wide tracking converges onto the focal plane */
+.cs-focus-line {
+    display: inline-block;
+    color: var(--pop-ink);
+    will-change: opacity, filter, transform;
+    animation: cs-focus-rack var(--cs-beat, 3300ms) ease-in-out both;
+}
+
+@keyframes cs-focus-rack {
+    0% {
+        opacity: 0;
+        filter: blur(7px);
+        letter-spacing: 0.28em;
+        transform: scale(1.025);
+    }
+    28% {
+        opacity: 0.9;
+        filter: blur(0px);
+        letter-spacing: var(--pop-label-track);
+        transform: scale(1);
+    }
+    68% {
+        opacity: 0.9;
+        filter: blur(0px);
+        letter-spacing: var(--pop-label-track);
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        filter: blur(7px);
+        letter-spacing: 0.18em;
+        transform: scale(0.985);
+    }
+}
+
+/* Calm 2. Develop: latent silver print slowly gaining density out of paper tone */
+.cs-develop-line {
+    display: inline-block;
+    color: var(--pop-ink);
+    will-change: opacity;
+    -webkit-mask-image: linear-gradient(
+        102deg,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 1) 38%,
+        rgba(0, 0, 0, 0.28) 62%,
+        rgba(0, 0, 0, 0.06) 100%
+    );
+    mask-image: linear-gradient(
+        102deg,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 1) 38%,
+        rgba(0, 0, 0, 0.28) 62%,
+        rgba(0, 0, 0, 0.06) 100%
+    );
+    -webkit-mask-size: 260% 100%;
+    mask-size: 260% 100%;
+    animation: cs-develop-emerge var(--cs-beat, 3500ms) cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+
+@keyframes cs-develop-emerge {
+    0% {
+        opacity: 0;
+        -webkit-mask-position: 100% 0;
+        mask-position: 100% 0;
+    }
+    20% {
+        opacity: 0.24;
+        -webkit-mask-position: 72% 0;
+        mask-position: 72% 0;
+    }
+    46% {
+        opacity: 0.86;
+        -webkit-mask-position: 0% 0;
+        mask-position: 0% 0;
+    }
+    68% {
+        opacity: 0.86;
+        -webkit-mask-position: 0% 0;
+        mask-position: 0% 0;
+    }
+    100% {
+        opacity: 0;
+        -webkit-mask-position: 28% 0;
+        mask-position: 28% 0;
+    }
+}
+
+/* Calm 3. Edge: borderless film-edge drift fading softly into both ends */
+.cs-edge {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
+.cs-edge-track {
+    display: flex;
+    width: max-content;
+    animation: cs-marquee 28s linear infinite;
+    will-change: transform;
+}
+
+.cs-edge-run {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.05rem;
+    padding-right: 1.05rem;
+}
+
+.cs-edge-tok {
+    font-family: var(--font-label);
+    font-size: 0.64rem;
+    font-weight: 400;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--cs-edge-ink);
+    text-shadow: var(--cs-edge-glow);
+    white-space: nowrap;
+}
+
+.cs-edge-tok.is-dim {
+    font-size: 0.58rem;
+    color: var(--cs-edge-dim);
+    letter-spacing: 0.2em;
+}
+
+.cs-edge-sep {
+    color: var(--cs-edge-dim);
+    opacity: 0.55;
+    font-size: 0.58rem;
+}
+
+/* Calm 4. Ticks: hairline optical scale ticks gliding beneath floating centered fact */
+.cs-ticks {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.cs-ticks-readout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 1.35em;
+}
+
+.cs-ticks-line {
+    display: inline-block;
+    color: var(--pop-ink);
+    will-change: opacity, transform;
+    animation: cs-ticks-fade var(--cs-beat, 3200ms) ease-in-out both;
+}
+
+@keyframes cs-ticks-fade {
+    0% {
+        opacity: 0;
+        transform: translateY(2px);
+    }
+    24% {
+        opacity: 0.9;
+        transform: translateY(0);
+    }
+    72% {
+        opacity: 0.9;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-2px);
+    }
+}
+
+.cs-ticks-ruler {
+    position: relative;
+    width: min(240px, 76%);
+    height: 10px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+}
+
+.cs-ticks-scale {
+    position: absolute;
+    left: 0;
+    right: -60px;
+    bottom: 0;
+    height: 100%;
+    /* Minor hairline ticks every 6px, taller major ticks every 30px (exact glide period) */
+    background-image:
+        repeating-linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--pop-ink) 38%, transparent) 0 1px,
+            transparent 1px 30px
+        ),
+        repeating-linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--pop-ink) 20%, transparent) 0 1px,
+            transparent 1px 6px
+        );
+    background-size: 100% 7px, 100% 4px;
+    background-position: 0 100%, 0 100%;
+    background-repeat: no-repeat;
+    will-change: transform;
+}
+
+.cs-ticks-scale.is-gliding {
+    animation: cs-ticks-step var(--cs-beat, 3200ms) cubic-bezier(0.35, 0, 0.2, 1) both;
+}
+
+@keyframes cs-ticks-step {
+    0% {
+        transform: translateX(0);
+    }
+    28% {
+        transform: translateX(-30px);
+    }
+    100% {
+        transform: translateX(-30px);
+    }
+}
+
+.cs-ticks-index {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 1px;
+    height: 10px;
+    transform: translateX(-50%);
+    background: color-mix(in srgb, var(--pop-ink) 72%, transparent);
+}
+
+/* Calm 5. Frames: hairline frame label (01A…) + fact stepping gently left to right */
+.cs-frames-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    will-change: opacity, transform;
+    animation: cs-frames-step var(--cs-beat, 3200ms) ease-in-out both;
+}
+
+.cs-frames-num {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-label);
+    font-size: 0.54rem;
+    font-weight: 400;
+    letter-spacing: 0.24em;
+    color: var(--pop-ink-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+.cs-frames-num::before,
+.cs-frames-num::after {
+    content: '';
+    width: 10px;
+    height: 1px;
+    background: color-mix(in srgb, var(--pop-ink) 22%, transparent);
+}
+
+.cs-frames-val {
+    color: var(--pop-ink);
+}
+
+@keyframes cs-frames-step {
+    0% {
+        opacity: 0;
+        transform: translateX(calc(var(--cs-shift, 0px) - 7px));
+    }
+    24% {
+        opacity: 0.9;
+        transform: translateX(var(--cs-shift, 0px));
+    }
+    72% {
+        opacity: 0.9;
+        transform: translateX(var(--cs-shift, 0px));
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(calc(var(--cs-shift, 0px) + 7px));
+    }
+}
+
+/* Calm 6. Orbit: circular SVG ring around the centered mini globe */
+.cs-orbit-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.cs-orbit-text {
+    font-family: var(--font-label);
+    font-size: 8.6px;
+    font-weight: 400;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    fill: var(--pop-ink);
+    pointer-events: none;
+}
+
+.cs-orbit-dot {
+    fill: var(--pop-ink);
+    pointer-events: none;
+}
+
+.cs-orbit-pip {
+    stroke: var(--pop-ink);
+    stroke-width: 0.9;
+    opacity: 0.44;
+    pointer-events: none;
+}
+
+.cs-orbit-hit {
+    pointer-events: stroke;
+    cursor: grab;
+    touch-action: none;
+}
+
+.cs-orbit-ring.is-dragging .cs-orbit-hit {
+    cursor: grabbing;
 }
 
 /* --- 1. Film-edge rebate rail --- */
@@ -1360,16 +1733,30 @@ body.exposure-1 .scroll-loading p {
 }
 
 /* --- Mock-only floating variant switcher --- */
+.cs-pick-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+}
+
+.cs-pick-row--hardware {
+    padding-top: 2px;
+    margin-top: 2px;
+    border-top: 1px solid color-mix(in srgb, var(--cs-pick-ink) 20%, transparent);
+    opacity: 0.78;
+}
+
 .cs-pick-btn {
     appearance: none;
     border: 0;
     background: transparent;
     color: var(--cs-pick-ink);
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.12em;
+    font-size: 0.54rem;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
-    padding: 5px 9px;
+    padding: 4px 7px;
     border-radius: 999px;
     cursor: pointer;
     transition: background 140ms ease, color 140ms ease;
@@ -1383,7 +1770,13 @@ body.exposure-1 .scroll-loading p {
 @media (prefers-reduced-motion: reduce) {
     .cs-rail-marquee,
     .cs-lens-track,
-    .cs-vf-item.is-active {
+    .cs-vf-item.is-active,
+    .cs-edge-track,
+    .cs-focus-line,
+    .cs-develop-line,
+    .cs-ticks-line,
+    .cs-ticks-scale.is-gliding,
+    .cs-frames-item {
         animation: none;
     }
 }
@@ -2783,17 +3176,47 @@ body.exposure-1 .btn-secondary {
         margin: 0 auto;
     }
 
+    /* Orbit variant: drop separate strip band, enlarge globe, wrap circular text arc */
+    #modal.is-orbit-strip .modal-camera-strip {
+        display: none;
+    }
+
+    #modal.is-orbit-strip .modal-info {
+        padding: 0.55rem 0 0.9rem;
+    }
+
+    #modal.is-orbit-strip .modal-facts {
+        padding-top: 0;
+        min-height: 256px;
+    }
+
+    #modal.is-orbit-strip .modal-globe-frame {
+        --pop-globe-size: clamp(124px, 34vw, 134px);
+    }
+
+    #modal.is-orbit-strip .cs-orbit-ring {
+        display: block;
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 256px;
+        height: 256px;
+        transform: translate(-50%, -50%);
+        z-index: 4;
+        pointer-events: none;
+    }
+
     .cs-picker:not(.hidden) {
         position: fixed;
         left: 50%;
-        bottom: max(12px, env(safe-area-inset-bottom, 0px));
+        bottom: max(10px, env(safe-area-inset-bottom, 0px));
         transform: translateX(-50%);
         z-index: 10;
         display: inline-flex;
+        flex-direction: column;
         align-items: center;
-        gap: 2px;
-        padding: 3px;
-        border-radius: 999px;
+        padding: 4px 6px;
+        border-radius: 16px;
         background: var(--cs-pick-bg);
         border: 1px solid var(--cs-pick-border);
         backdrop-filter: blur(10px);

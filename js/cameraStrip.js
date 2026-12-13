@@ -1,8 +1,15 @@
 /**
  * Mock camera-inspired metadata strips for the mobile portrait photo popup.
  *
- * Variants selected via ?strip=rail|viewfinder|dateback|contact|lens or the
- * mock-only bottom picker:
+ * Calm, ephemeral variants (shown first in the picker):
+ *   - focus:      each fact racks into optical focus, holds, then defocuses
+ *   - develop:    each fact slowly emerges from paper tone like a darkroom print
+ *   - edge:       borderless film-edge drift fading softly at both ends
+ *   - ticks:      hairline scale ticks gliding beneath a floating centered fact
+ *   - frames:     single hairline frame label (01A…) + fact stepping left-to-right
+ *   - orbit:      circular arc around the mini globe; drag/swipe with inertia + snap
+ *
+ * Earlier stylized variants (still reachable via ?strip= or the second picker row):
  *   - rail:       film-edge negative rebate with sprockets / 120 markings
  *   - viewfinder: SLR segmented-LCD readout with blinking active setting
  *   - dateback:   quartz point-and-shoot orange 7-segment imprint
@@ -12,8 +19,16 @@
  * Classic script. Sets window.CameraStrip.
  */
 (function attachCameraStrip(root) {
-    const VARIANTS = ['rail', 'viewfinder', 'dateback', 'contact', 'lens'];
+    const CALM_VARIANTS = ['focus', 'develop', 'edge', 'ticks', 'frames', 'orbit'];
+    const HARDWARE_VARIANTS = ['rail', 'viewfinder', 'dateback', 'contact', 'lens'];
+    const VARIANTS = [...CALM_VARIANTS, ...HARDWARE_VARIANTS];
     const LABELS = {
+        focus: 'Focus',
+        develop: 'Develop',
+        edge: 'Edge',
+        ticks: 'Ticks',
+        frames: 'Frames',
+        orbit: 'Orbit',
         rail: 'Rail',
         viewfinder: 'LCD',
         dateback: 'Date',
@@ -270,7 +285,7 @@
         } catch {
             /* Ignore malformed location search. */
         }
-        return 'rail';
+        return 'focus';
     }
 
     function shouldHidePicker() {
@@ -286,6 +301,8 @@
         constructor(containerEl, pickerEl) {
             this.el = containerEl;
             this.pickerEl = pickerEl;
+            this.modalEl = containerEl?.closest?.('#modal') || document.getElementById('modal');
+            this.globeFrameEl = this.modalEl?.querySelector?.('.modal-globe-frame') || null;
             this.variant = readInitialVariant();
             this.active = false;
             this.image = null;
@@ -293,6 +310,9 @@
             this.facts = null;
             this._runId = 0;
             this._timers = [];
+            this._rafId = 0;
+            this._orbitEl = null;
+            this._orbitCleanups = [];
             this._renderToken = 0;
 
             this._initPicker();
@@ -308,18 +328,29 @@
                 return;
             }
             this.pickerEl.innerHTML = '';
-            for (const key of VARIANTS) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'cs-pick-btn';
-                btn.dataset.stripVariant = key;
-                btn.textContent = LABELS[key];
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    this.setVariant(key);
-                });
-                this.pickerEl.appendChild(btn);
-            }
+
+            const buildRow = (keys, modifier) => {
+                const row = document.createElement('div');
+                row.className = `cs-pick-row cs-pick-row--${modifier}`;
+                for (const key of keys) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'cs-pick-btn';
+                    btn.dataset.stripVariant = key;
+                    btn.textContent = LABELS[key];
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.setVariant(key);
+                    });
+                    row.appendChild(btn);
+                }
+                return row;
+            };
+
+            this.pickerEl.append(
+                buildRow(CALM_VARIANTS, 'calm'),
+                buildRow(HARDWARE_VARIANTS, 'hardware')
+            );
             this._syncPickerState();
         }
 
@@ -394,6 +425,24 @@
                 root.clearInterval(id);
             }
             this._timers = [];
+            if (this._rafId) {
+                root.cancelAnimationFrame?.(this._rafId);
+                this._rafId = 0;
+            }
+            this._teardownOrbit();
+        }
+
+        _teardownOrbit() {
+            for (const fn of this._orbitCleanups) {
+                try { fn(); } catch { /* ignore */ }
+            }
+            this._orbitCleanups = [];
+            if (this._orbitEl) {
+                this._orbitEl.remove();
+                this._orbitEl = null;
+            }
+            this.modalEl?.classList.remove('is-orbit-strip');
+            root.modal?.syncModalGlobeSize?.();
         }
 
         _setTimeout(fn, ms) {
@@ -417,6 +466,24 @@
 
             const reduced = this.prefersReducedMotion();
             switch (this.variant) {
+                case 'focus':
+                    this._renderFocus(this.facts, reduced);
+                    break;
+                case 'develop':
+                    this._renderDevelop(this.facts, reduced);
+                    break;
+                case 'edge':
+                    this._renderEdge(this.facts, reduced);
+                    break;
+                case 'ticks':
+                    this._renderTicks(this.facts, reduced);
+                    break;
+                case 'frames':
+                    this._renderFrames(this.facts, reduced);
+                    break;
+                case 'orbit':
+                    this._renderOrbit(this.facts, reduced);
+                    break;
                 case 'rail':
                     this._renderRail(this.facts, reduced);
                     break;
@@ -433,6 +500,579 @@
                     this._renderLens(this.facts, reduced);
                     break;
             }
+        }
+
+        _renderCalmStatic(items) {
+            const list = document.createElement('ul');
+            list.className = 'cs-calm-static';
+            for (const text of items) {
+                const li = document.createElement('li');
+                li.className = 'cs-calm-text';
+                li.textContent = text;
+                list.appendChild(li);
+            }
+            this.el.appendChild(list);
+        }
+
+        // Calm 1. Focus rack: each fact pulls into sharp optical focus, holds, then defocuses
+        _renderFocus(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+            if (reduced || !this.active) {
+                this._renderCalmStatic(items);
+                return;
+            }
+
+            const stage = document.createElement('div');
+            stage.className = 'cs-calm-stage cs-focus';
+            this.el.appendChild(stage);
+
+            const BEAT_MS = 3300;
+            const runId = this._runId;
+            let idx = 0;
+
+            const showBeat = () => {
+                if (runId !== this._runId || !this.active) return;
+                stage.innerHTML = '';
+                const span = document.createElement('span');
+                span.className = 'cs-calm-text cs-focus-line';
+                span.style.setProperty('--cs-beat', `${BEAT_MS}ms`);
+                span.textContent = items[idx];
+                stage.appendChild(span);
+
+                if (items.length > 1) {
+                    this._setTimeout(() => {
+                        if (runId !== this._runId || !this.active) return;
+                        idx = (idx + 1) % items.length;
+                        showBeat();
+                    }, BEAT_MS);
+                }
+            };
+
+            showBeat();
+        }
+
+        // Calm 2. Develop: latent silver print emerging slowly from paper tone, then receding
+        _renderDevelop(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+            if (reduced || !this.active) {
+                this._renderCalmStatic(items);
+                return;
+            }
+
+            const stage = document.createElement('div');
+            stage.className = 'cs-calm-stage cs-develop';
+            this.el.appendChild(stage);
+
+            const BEAT_MS = 3500;
+            const runId = this._runId;
+            let idx = 0;
+
+            const showBeat = () => {
+                if (runId !== this._runId || !this.active) return;
+                stage.innerHTML = '';
+                const span = document.createElement('span');
+                span.className = 'cs-calm-text cs-develop-line';
+                span.style.setProperty('--cs-beat', `${BEAT_MS}ms`);
+                span.textContent = items[idx];
+                stage.appendChild(span);
+
+                if (items.length > 1) {
+                    this._setTimeout(() => {
+                        if (runId !== this._runId || !this.active) return;
+                        idx = (idx + 1) % items.length;
+                        showBeat();
+                    }, BEAT_MS);
+                }
+            };
+
+            showBeat();
+        }
+
+        // Calm 3. Edge: borderless film-edge drift fading softly at both ends
+        _renderEdge(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+            if (reduced || !this.active) {
+                this._renderCalmStatic(items);
+                return;
+            }
+
+            const wrap = document.createElement('div');
+            wrap.className = 'cs-edge';
+
+            const tokens = [];
+            tokens.push({ text: `▸ ${f.frame}`, dim: true });
+            items.forEach((text) => {
+                tokens.push({ text, dim: false });
+            });
+
+            const buildRun = () => {
+                const run = document.createElement('span');
+                run.className = 'cs-edge-run';
+                tokens.forEach((tok) => {
+                    const item = document.createElement('span');
+                    item.className = `cs-edge-tok${tok.dim ? ' is-dim' : ''}`;
+                    item.textContent = tok.text;
+                    run.appendChild(item);
+
+                    const sep = document.createElement('span');
+                    sep.className = 'cs-edge-sep';
+                    sep.textContent = '·';
+                    sep.setAttribute('aria-hidden', 'true');
+                    run.appendChild(sep);
+                });
+                return run;
+            };
+
+            const track = document.createElement('div');
+            track.className = 'cs-edge-track';
+            track.append(buildRun(), buildRun());
+
+            wrap.appendChild(track);
+            this.el.appendChild(wrap);
+        }
+
+        // Calm 4. Ticks: hairline scale ticks gliding softly beneath a floating centered fact
+        _renderTicks(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+            if (reduced || !this.active) {
+                this._renderCalmStatic(items);
+                return;
+            }
+
+            const BEAT_MS = 3200;
+            const wrap = document.createElement('div');
+            wrap.className = 'cs-ticks';
+            wrap.style.setProperty('--cs-beat', `${BEAT_MS}ms`);
+
+            const readout = document.createElement('div');
+            readout.className = 'cs-ticks-readout';
+
+            const ruler = document.createElement('div');
+            ruler.className = 'cs-ticks-ruler';
+            ruler.setAttribute('aria-hidden', 'true');
+
+            const scale = document.createElement('div');
+            scale.className = 'cs-ticks-scale';
+
+            const indexMark = document.createElement('span');
+            indexMark.className = 'cs-ticks-index';
+
+            ruler.append(scale, indexMark);
+            wrap.append(readout, ruler);
+            this.el.appendChild(wrap);
+
+            const runId = this._runId;
+            let idx = 0;
+
+            const showBeat = () => {
+                if (runId !== this._runId || !this.active) return;
+                readout.innerHTML = '';
+                const span = document.createElement('span');
+                span.className = 'cs-calm-text cs-ticks-line';
+                span.style.setProperty('--cs-beat', `${BEAT_MS}ms`);
+                span.textContent = items[idx];
+                readout.appendChild(span);
+
+                // Retrigger one subtle notch glide on the hairline tick strip
+                scale.classList.remove('is-gliding');
+                void scale.offsetWidth;
+                scale.classList.add('is-gliding');
+
+                if (items.length > 1) {
+                    this._setTimeout(() => {
+                        if (runId !== this._runId || !this.active) return;
+                        idx = (idx + 1) % items.length;
+                        showBeat();
+                    }, BEAT_MS);
+                }
+            };
+
+            showBeat();
+        }
+
+        // Calm 5. Frames: hairline frame label (01A…) + fact beneath, stepping softly left to right
+        _renderFrames(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+            if (reduced || !this.active) {
+                this._renderCalmStatic(items);
+                return;
+            }
+
+            const BEAT_MS = 3200;
+            const stage = document.createElement('div');
+            stage.className = 'cs-calm-stage cs-frames';
+            this.el.appendChild(stage);
+
+            const baseNum = Number(f.frame) || 1;
+            const count = items.length;
+            const runId = this._runId;
+            let idx = 0;
+
+            const showBeat = () => {
+                if (runId !== this._runId || !this.active) return;
+                stage.innerHTML = '';
+
+                // Step gently left-to-right across the sheet without leaving visual balance
+                const shiftPx = count > 1
+                    ? Math.round(((idx / (count - 1)) - 0.5) * 48)
+                    : 0;
+
+                const frame = document.createElement('div');
+                frame.className = 'cs-frames-item';
+                frame.style.setProperty('--cs-beat', `${BEAT_MS}ms`);
+                frame.style.setProperty('--cs-shift', `${shiftPx}px`);
+
+                const label = document.createElement('span');
+                label.className = 'cs-frames-num';
+                label.textContent = `${padFrame(baseNum + idx)}A`;
+
+                const value = document.createElement('span');
+                value.className = 'cs-calm-text cs-frames-val';
+                value.textContent = items[idx];
+
+                frame.append(label, value);
+                stage.appendChild(frame);
+
+                if (count > 1) {
+                    this._setTimeout(() => {
+                        if (runId !== this._runId || !this.active) return;
+                        idx = (idx + 1) % count;
+                        showBeat();
+                    }, BEAT_MS);
+                }
+            };
+
+            showBeat();
+        }
+
+        // Calm 6. Orbit: circular SVG arc wrapping the centered mini globe with drag + inertia + snap
+        _renderOrbit(f, reduced) {
+            const items = buildCalmFacts(f);
+            if (!items.length) return;
+
+            const lat = Number(this.image?.latitude);
+            const lng = Number(this.image?.longitude);
+            const hasCoords = this.image?.latitude != null && this.image?.longitude != null &&
+                Number.isFinite(lat) && Number.isFinite(lng);
+            const hasGlobe = Boolean(this.globeFrameEl && (hasCoords || this.image?.country || this.image?.location));
+            if (!hasGlobe) {
+                this._renderFocus(f, reduced);
+                return;
+            }
+
+            this.modalEl?.classList.add('is-orbit-strip');
+            root.modal?.syncModalGlobeSize?.();
+
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+            const SIZE = 256;
+            const CX = 128;
+            const CY = 128;
+            const R = 102;
+
+            // Distribute facts proportionally around 360° with equal breathing gaps so
+            // long stock/camera names never collide while Fact 0 starts dead-center at 12 o'clock.
+            const weights = items.map((t) => Math.max(8, t.length) + 5);
+            const totalW = weights.reduce((sum, w) => sum + w, 0);
+            const slotAngles = [];
+            let cursorDeg = -((weights[0] / totalW) * 360) / 2;
+            for (let i = 0; i < items.length; i++) {
+                const spanDeg = (weights[i] / totalW) * 360;
+                slotAngles.push(cursorDeg + spanDeg / 2);
+                cursorDeg += spanDeg;
+            }
+
+            const dotAngles = [];
+            if (items.length > 1) {
+                let boundary = -((weights[0] / totalW) * 360) / 2;
+                for (let i = 0; i < items.length; i++) {
+                    dotAngles.push(boundary);
+                    boundary += (weights[i] / totalW) * 360;
+                }
+            }
+
+            const wrap = document.createElement('div');
+            wrap.className = 'cs-orbit-ring';
+            wrap.setAttribute('aria-label', 'Photo details orbit');
+
+            const svg = document.createElementNS(SVG_NS, 'svg');
+            svg.setAttribute('class', 'cs-orbit-svg');
+            svg.setAttribute('viewBox', `0 0 ${SIZE} ${SIZE}`);
+
+            const defs = document.createElementNS(SVG_NS, 'defs');
+            const pathId = `cs-orbit-arc-${this._runId}`;
+            const arcPath = document.createElementNS(SVG_NS, 'path');
+            arcPath.setAttribute('id', pathId);
+            arcPath.setAttribute(
+                'd',
+                `M ${CX},${CY + R} A ${R},${R} 0 1,1 ${CX},${CY - R} A ${R},${R} 0 1,1 ${CX},${CY + R}`
+            );
+            defs.appendChild(arcPath);
+            svg.appendChild(defs);
+
+            // Subtle hairline index tick at 12 o'clock
+            const pip = document.createElementNS(SVG_NS, 'line');
+            pip.setAttribute('class', 'cs-orbit-pip');
+            pip.setAttribute('x1', String(CX));
+            pip.setAttribute('y1', String(CY - R - 13));
+            pip.setAttribute('x2', String(CX));
+            pip.setAttribute('y2', String(CY - R - 8));
+            pip.setAttribute('aria-hidden', 'true');
+            svg.appendChild(pip);
+
+            const wheel = document.createElementNS(SVG_NS, 'g');
+            wheel.setAttribute('class', 'cs-orbit-wheel');
+
+            const slotEls = items.map((text, i) => {
+                const g = document.createElementNS(SVG_NS, 'g');
+                g.setAttribute('class', 'cs-orbit-slot');
+                g.setAttribute('transform', `rotate(${slotAngles[i].toFixed(2)} ${CX} ${CY})`);
+
+                const textEl = document.createElementNS(SVG_NS, 'text');
+                textEl.setAttribute('class', 'cs-orbit-text');
+                const tp = document.createElementNS(SVG_NS, 'textPath');
+                tp.setAttribute('href', `#${pathId}`);
+                tp.setAttribute('startOffset', '50%');
+                tp.setAttribute('text-anchor', 'middle');
+                tp.textContent = text;
+                textEl.appendChild(tp);
+                g.appendChild(textEl);
+                wheel.appendChild(g);
+                return { g, textEl, angle: slotAngles[i] };
+            });
+
+            const dotEls = dotAngles.map((ang) => {
+                const rad = ((ang - 90) * Math.PI) / 180;
+                const dot = document.createElementNS(SVG_NS, 'circle');
+                dot.setAttribute('class', 'cs-orbit-dot');
+                dot.setAttribute('cx', (CX + R * Math.cos(rad)).toFixed(2));
+                dot.setAttribute('cy', (CY + R * Math.sin(rad)).toFixed(2));
+                dot.setAttribute('r', '1.15');
+                dot.setAttribute('aria-hidden', 'true');
+                wheel.appendChild(dot);
+                return { dot, angle: ang };
+            });
+
+            svg.appendChild(wheel);
+
+            // Annular hit band strictly around the globe (center hole passes clicks to #modal-globe)
+            const hit = document.createElementNS(SVG_NS, 'circle');
+            hit.setAttribute('class', 'cs-orbit-hit');
+            hit.setAttribute('cx', String(CX));
+            hit.setAttribute('cy', String(CY));
+            hit.setAttribute('r', '98');
+            hit.setAttribute('fill', 'none');
+            hit.setAttribute('stroke', 'transparent');
+            hit.setAttribute('stroke-width', '58');
+            svg.appendChild(hit);
+
+            wrap.appendChild(svg);
+            this.globeFrameEl.appendChild(wrap);
+            this._orbitEl = wrap;
+
+            let wheelDeg = 0;
+            let activeIndex = 0;
+            let dragging = false;
+            let idleEnabled = !reduced && this.active && items.length > 1;
+            let idleStartsAt = performance.now() + 1200;
+            let lastFrameTime = performance.now();
+            let snapAnim = null;
+
+            const wrap180 = (deg) => {
+                let d = ((deg + 180) % 360 + 360) % 360 - 180;
+                if (d === -180) d = 180;
+                return d;
+            };
+
+            const paint = () => {
+                wheel.setAttribute('transform', `rotate(${wheelDeg.toFixed(2)} ${CX} ${CY})`);
+                for (const s of slotEls) {
+                    const rel = wrap180(s.angle + wheelDeg);
+                    const c = Math.max(0, Math.cos((rel * Math.PI) / 180));
+                    const op = 0.14 + 0.78 * Math.pow(c, 2.3);
+                    s.textEl.style.opacity = op.toFixed(3);
+                }
+                for (const d of dotEls) {
+                    const rel = wrap180(d.angle + wheelDeg);
+                    const c = Math.max(0, Math.cos((rel * Math.PI) / 180));
+                    d.dot.style.opacity = (0.1 + 0.34 * Math.pow(c, 1.8)).toFixed(3);
+                }
+            };
+
+            const snapToIndex = (index, durationMs = 540) => {
+                activeIndex = ((index % items.length) + items.length) % items.length;
+                const desired = -slotAngles[activeIndex];
+                const delta = wrap180(desired - wheelDeg);
+                snapAnim = {
+                    from: wheelDeg,
+                    to: wheelDeg + delta,
+                    start: performance.now(),
+                    duration: durationMs
+                };
+            };
+
+            const nearestIndexFor = (deg) => {
+                let bestIdx = 0;
+                let bestDist = Infinity;
+                for (let i = 0; i < slotAngles.length; i++) {
+                    const dist = Math.abs(wrap180(slotAngles[i] + deg));
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestIdx = i;
+                    }
+                }
+                return bestIdx;
+            };
+
+            paint();
+
+            const runId = this._runId;
+            const tick = (now) => {
+                if (runId !== this._runId) return;
+                const dt = Math.min(48, Math.max(0, now - lastFrameTime));
+                lastFrameTime = now;
+
+                if (!dragging) {
+                    if (snapAnim) {
+                        const t = Math.min(1, (now - snapAnim.start) / snapAnim.duration);
+                        const eased = 1 - Math.pow(1 - t, 3);
+                        wheelDeg = snapAnim.from + (snapAnim.to - snapAnim.from) * eased;
+                        if (t >= 1) {
+                            wheelDeg = snapAnim.to;
+                            snapAnim = null;
+                        }
+                        paint();
+                    } else if (idleEnabled && now >= idleStartsAt && this.active) {
+                        // Gentle planetary drift (~11 deg/sec) bringing next fact up to 12 o'clock
+                        wheelDeg -= (11 * dt) / 1000;
+                        activeIndex = nearestIndexFor(wheelDeg);
+                        paint();
+                    }
+                }
+
+                if (this.active && (!reduced || snapAnim || dragging)) {
+                    this._rafId = root.requestAnimationFrame(tick);
+                } else {
+                    this._rafId = 0;
+                }
+            };
+
+            const ensureLoop = () => {
+                if (!this._rafId && this.active) {
+                    lastFrameTime = performance.now();
+                    this._rafId = root.requestAnimationFrame(tick);
+                }
+            };
+
+            if (!reduced && this.active) {
+                ensureLoop();
+            }
+
+            const pointerAngleDeg = (clientX, clientY) => {
+                const rect = svg.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+            };
+
+            let activePointerId = null;
+            let lastAngle = 0;
+            let lastMoveTs = 0;
+            let velDegPerMs = 0;
+            let totalMovedDeg = 0;
+            let dragStartIdx = 0;
+
+            const onPointerDown = (e) => {
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                e.stopPropagation();
+                e.preventDefault();
+                idleEnabled = false;
+                snapAnim = null;
+                dragging = true;
+                activePointerId = e.pointerId;
+                lastAngle = pointerAngleDeg(e.clientX, e.clientY);
+                lastMoveTs = performance.now();
+                velDegPerMs = 0;
+                totalMovedDeg = 0;
+                dragStartIdx = nearestIndexFor(wheelDeg);
+                wrap.classList.add('is-dragging');
+                try { hit.setPointerCapture?.(e.pointerId); } catch { /* synthetic events */ }
+                ensureLoop();
+            };
+
+            const onPointerMove = (e) => {
+                if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+                e.stopPropagation();
+                e.preventDefault();
+                const now = performance.now();
+                const ang = pointerAngleDeg(e.clientX, e.clientY);
+                const dAng = wrap180(ang - lastAngle);
+                const dt = Math.max(4, now - lastMoveTs);
+                wheelDeg += dAng;
+                totalMovedDeg += Math.abs(dAng);
+                velDegPerMs = velDegPerMs * 0.55 + (dAng / dt) * 0.45;
+                lastAngle = ang;
+                lastMoveTs = now;
+                paint();
+            };
+
+            const onPointerEnd = (e) => {
+                if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+                e.stopPropagation();
+                dragging = false;
+                activePointerId = null;
+                wrap.classList.remove('is-dragging');
+
+                if (totalMovedDeg < 4 && items.length > 1) {
+                    const tapClockDeg = wrap180(pointerAngleDeg(e.clientX, e.clientY) + 90);
+                    let tappedIdx = nearestIndexFor(wheelDeg - tapClockDeg);
+                    if (tappedIdx === dragStartIdx) {
+                        tappedIdx = (dragStartIdx + 1) % items.length;
+                    }
+                    snapToIndex(tappedIdx, 520);
+                    ensureLoop();
+                    return;
+                }
+
+                const coast = Math.max(-145, Math.min(145, velDegPerMs * 250));
+                const projected = wheelDeg + coast;
+                let targetIdx = nearestIndexFor(projected);
+
+                if (targetIdx === dragStartIdx && Math.abs(velDegPerMs) > 0.08 && items.length > 1) {
+                    targetIdx = velDegPerMs < 0
+                        ? (dragStartIdx + 1) % items.length
+                        : (dragStartIdx - 1 + items.length) % items.length;
+                }
+
+                snapToIndex(targetIdx, 560);
+                ensureLoop();
+            };
+
+            const stopTouchBubble = (e) => {
+                e.stopPropagation();
+            };
+
+            hit.addEventListener('pointerdown', onPointerDown);
+            hit.addEventListener('pointermove', onPointerMove);
+            hit.addEventListener('pointerup', onPointerEnd);
+            hit.addEventListener('pointercancel', onPointerEnd);
+            hit.addEventListener('touchstart', stopTouchBubble, { passive: true });
+            hit.addEventListener('touchmove', stopTouchBubble, { passive: true });
+            hit.addEventListener('touchend', stopTouchBubble, { passive: true });
+
+            this._orbitCleanups.push(() => {
+                hit.removeEventListener('pointerdown', onPointerDown);
+                hit.removeEventListener('pointermove', onPointerMove);
+                hit.removeEventListener('pointerup', onPointerEnd);
+                hit.removeEventListener('pointercancel', onPointerEnd);
+                hit.removeEventListener('touchstart', stopTouchBubble);
+                hit.removeEventListener('touchmove', stopTouchBubble);
+                hit.removeEventListener('touchend', stopTouchBubble);
+            });
         }
 
         // 1. Film-edge rebate rail (35mm sprockets + DX printing, or 120 backing markings)
@@ -841,6 +1481,33 @@
             barrel.append(knurlTop, indexMark, scale, knurlBot);
             this.el.appendChild(barrel);
         }
+    }
+
+    function buildCalmFacts(f) {
+        const items = [];
+        if (f.placeShort) items.push(f.placeShort);
+        if (f.dateShort) items.push(f.dateShort);
+        if (f.camera) items.push(f.camera);
+
+        if (f.film) {
+            const parts = [f.film];
+            if (f.boxIso && !f.film.includes(f.boxIso.slice(4))) {
+                parts.push(f.boxIso);
+            }
+            if (f.format && !f.film.includes(f.format)) {
+                parts.push(f.format);
+            }
+            items.push(parts.join(' · '));
+        } else if (f.exif) {
+            const exp = [
+                f.exif.focal,
+                f.exif.aperture,
+                f.exif.shutter,
+                f.exif.iso
+            ].filter(Boolean);
+            if (exp.length) items.push(exp.join(' · '));
+        }
+        return items;
     }
 
     function padFrame(n) {
