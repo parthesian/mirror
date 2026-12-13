@@ -1,91 +1,10 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- Created with Inkscape (http://www.inkscape.org/) -->
-
-<svg
-   width="32"
-   height="32"
-   viewBox="0 0 8.4666665 8.4666666"
-   version="1.1"
-   id="svg1"
-   sodipodi:docname="mirror.svg"
-   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
-   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
-   xmlns="http://www.w3.org/2000/svg"
-   xmlns:svg="http://www.w3.org/2000/svg">
-  <sodipodi:namedview
-     id="namedview1"
-     pagecolor="#ffffff"
-     bordercolor="#000000"
-     borderopacity="0.25"
-     inkscape:showpageshadow="2"
-     inkscape:pageopacity="0.0"
-     inkscape:pagecheckerboard="0"
-     inkscape:deskcolor="#d1d1d1"
-     inkscape:document-units="mm"
-     inkscape:zoom="16.106004"
-     inkscape:cx="16.981245"
-     inkscape:cy="19.278525"
-     inkscape:window-width="1920"
-     inkscape:window-height="1001"
-     inkscape:window-x="-7"
-     inkscape:window-y="-7"
-     inkscape:window-maximized="1"
-     inkscape:current-layer="layer1" />
-  <defs
-     id="defs1" />
-  <g
-     inkscape:label="Layer 1"
-     inkscape:groupmode="layer"
-     id="layer1">
-    <rect
-       style="fill:#000000;stroke-width:0.0992668"
-       id="rect1"
-       width="1.4904519"
-       height="1.2221556"
-       x="1.9032166"
-       y="5.3817487" />
-    <rect
-       style="fill:#000000;stroke-width:0.105599"
-       id="rect1-1"
-       width="1.4093667"
-       height="1.4625956"
-       x="5.2654719"
-       y="2.0413265" />
-    <rect
-       style="fill:#717171;fill-opacity:1;stroke-width:0.233739"
-       id="rect1-1-2"
-       width="3.2076404"
-       height="3.1485343"
-       x="1.5140693"
-       y="1.6955276" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.276023"
-       id="rect1-8"
-       width="3.8899376"
-       height="3.6205883"
-       x="2.3579891"
-       y="2.509656" />
-    <rect
-       style="fill:#e70000;fill-opacity:1;stroke-width:0.477956"
-       id="rect3"
-       width="1.8398936"
-       height="1.899245"
-       x="3.9097738"
-       y="3.9818432" />
-    <rect
-       style="fill:#0600e7;fill-opacity:1;stroke-width:0.477956"
-       id="rect3-1"
-       width="1.8398936"
-       height="1.899245"
-       x="3.4136937"
-       y="3.4940901" />
-    <rect
-       style="fill:#00e716;fill-opacity:1;stroke-width:0.477956"
-       id="rect3-1-9"
-       width="1.8398936"
-       height="1.899245"
-       x="2.8994441"
-       y="2.9285855" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 35 460 550">
+  <title>Film mark</title>
+  <style>
+    path { fill: #111111; }
+    @media (prefers-color-scheme: dark) {
+      path { fill: #f4ece2; }
+    }
+  </style>
+  <path d="M 317 52 C 358 64 375 85 434 87 C 400 112 375 140 375 163 Q 375 178 442 210 C 381 205 375 218 368 265 C 358 216 336 199 298 206 C 245 216 199 204 193 226 C 188 245 194 279 207 289 C 226 304 251 317 272 340 C 310 378 351 371 361 305 C 374 352 403 365 479 382 C 397 390 383 398 381 443 Q 380 463 427 468 C 390 470 375 475 359 506 C 362 470 367 437 356 416 C 347 399 320 403 309 420 C 281 465 278 513 272 569 C 247 508 265 460 280 414 C 293 375 265 351 220 336 C 173 320 167 342 112 382 C 144 328 174 306 160 245 C 151 206 105 143 44 74 C 118 113 136 173 201 177 C 237 179 291 174 325 165 C 346 159 350 130 359 112 Q 362 101 317 52 Z"/>
 </svg>
