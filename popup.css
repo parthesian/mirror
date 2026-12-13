@@ -50,6 +50,18 @@
     --pop-night: 0.62;
     --pop-globe-filter: grayscale(1) contrast(1.08) brightness(0.95);
     --pop-grain-opacity: 0;
+    --fb-housing-bg: color-mix(in srgb, var(--bg) 78%, var(--ink) 22%);
+    --fb-housing-border: color-mix(in srgb, var(--ink) 22%, transparent);
+    --fb-housing-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+    --fb-tile-top: #bcbcbc;
+    --fb-tile-top-edge: #b3b3b3;
+    --fb-tile-bot: #ababab;
+    --fb-tile-bot-edge: #b6b6b6;
+    --fb-tile-border: rgba(40, 40, 40, 0.18);
+    --fb-hinge: rgba(28, 28, 28, 0.34);
+    --fb-ink: #1e1e1e;
+    --fb-pip: rgba(51, 51, 51, 0.24);
+    --fb-pip-active: rgba(28, 28, 28, 0.85);
     background: var(--bg);
     color: var(--ink);
 }
@@ -64,6 +76,18 @@ body.exposure--1 .pop-surface {
     --pop-night: 0.88;
     --pop-globe-filter: grayscale(1) contrast(1.16) brightness(0.74);
     --pop-grain-opacity: 0.18;
+    --fb-housing-bg: rgba(8, 5, 3, 0.78);
+    --fb-housing-border: rgba(244, 236, 226, 0.13);
+    --fb-housing-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(244, 236, 226, 0.05);
+    --fb-tile-top: #261d17;
+    --fb-tile-top-edge: #1d1611;
+    --fb-tile-bot: #16100c;
+    --fb-tile-bot-edge: #201812;
+    --fb-tile-border: rgba(244, 236, 226, 0.08);
+    --fb-hinge: rgba(4, 2, 1, 0.78);
+    --fb-ink: #f4ece2;
+    --fb-pip: rgba(244, 236, 226, 0.22);
+    --fb-pip-active: rgba(244, 236, 226, 0.82);
     background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
 }
@@ -73,6 +97,18 @@ body.exposure-1 .pop-surface {
     --pop-halo-scale: 0.22;
     --pop-night: 0.54;
     --pop-globe-filter: grayscale(1) contrast(1.1) brightness(0.98);
+    --fb-housing-bg: #eeeeee;
+    --fb-housing-border: rgba(0, 0, 0, 0.11);
+    --fb-housing-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+    --fb-tile-top: #ffffff;
+    --fb-tile-top-edge: #f7f7f7;
+    --fb-tile-bot: #f1f1f1;
+    --fb-tile-bot-edge: #fafafa;
+    --fb-tile-border: rgba(0, 0, 0, 0.10);
+    --fb-hinge: rgba(0, 0, 0, 0.14);
+    --fb-ink: #111111;
+    --fb-pip: rgba(0, 0, 0, 0.18);
+    --fb-pip-active: rgba(0, 0, 0, 0.78);
 }
 
 .pop-surface::after {

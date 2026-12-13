@@ -89,6 +89,18 @@ void main() {
         ctx.fill();
     }
 
+    /** Single-place marker canvas at `scale`×64px, reusing the exact explorer mark. */
+    function singleMarkerCanvas(scale = 2) {
+        const size = Math.round(64 * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        drawMarker(ctx, 32);
+        return canvas;
+    }
+
     /** Left cell: a single place. Right cell: the same mark with a cluster ring. */
     function markerAtlas() {
         const canvas = document.createElement('canvas');
@@ -435,5 +447,14 @@ void main() {
         };
     }
 
-    root.GlobeMarkerLayer = { create, markerSize, clusterLevels, levelFor, retarget, drawnAt };
+    root.GlobeMarkerLayer = {
+        create,
+        drawMarker,
+        singleMarkerCanvas,
+        markerSize,
+        clusterLevels,
+        levelFor,
+        retarget,
+        drawnAt
+    };
 })(window);

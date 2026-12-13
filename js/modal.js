@@ -21,6 +21,10 @@ class Modal {
         this.globeContainer = document.getElementById('modal-globe');
         this.modalDetails = this.modal?.querySelector('.modal-details');
         this.modalMetadata = this.modal?.querySelector('.modal-metadata');
+        this.modalFlipboardEl = document.getElementById('modal-flipboard');
+        this.flipboard = window.ModalFlipboard && this.modalFlipboardEl
+            ? new window.ModalFlipboard(this.modalFlipboardEl)
+            : null;
         this.modalGlobeFrame = this.modal?.querySelector('.modal-globe-frame');
         this.modalContent = this.modal?.querySelector('.modal-content');
         this.modalImageContainer = this.modal?.querySelector('.modal-image-container');
@@ -239,6 +243,7 @@ class Modal {
     _onOverlayClosed() {
         this.currentImageId = null;
         this.isNavigating = false;
+        this.flipboard?.stop();
         this.clearPhotoPlacement();
         this.hideModalGlobe();
         this.clearPhotoMotion();
@@ -370,11 +375,20 @@ class Modal {
 
     renderDetails(image) {
         this.modalImage.alt = image.description || 'Photo';
+        const country = String(image.country || '').trim();
+        const timestamp = this.imageService.formatTimestamp(image.timestamp);
+        const camera = String(image.camera || '').trim();
+        const film = String(image.film || '').trim();
+
         Modal.fillFact(this.modalLocation, this.modalLocation, this.formatLocationWithState(image));
-        Modal.fillFact(this.modalCountryRow, this.modalCountry, String(image.country || '').trim());
-        Modal.fillFact(this.modalDateRow, this.modalTimestamp, this.imageService.formatTimestamp(image.timestamp));
-        Modal.fillFact(this.modalCameraRow, this.modalCameraName, String(image.camera || '').trim());
-        Modal.fillFact(this.modalFilmRow, this.modalFilmName, String(image.film || '').trim());
+        Modal.fillFact(this.modalCountryRow, this.modalCountry, country);
+        Modal.fillFact(this.modalDateRow, this.modalTimestamp, timestamp);
+        Modal.fillFact(this.modalCameraRow, this.modalCameraName, camera);
+        Modal.fillFact(this.modalFilmRow, this.modalFilmName, film);
+
+        this.flipboard?.setLines([country, timestamp, camera, film], {
+            active: this.isVerticalModal()
+        });
 
         this.modalDetails?.classList.remove('is-pending');
         this.syncModalGlobeSize();
@@ -437,6 +451,7 @@ class Modal {
             this.applyPhotoPlacement(image);
         }
         this.syncModalGlobeSize();
+        this.flipboard?.setActive(this.isVerticalModal());
         this.reclampPhotoZoom();
     }
 
@@ -658,20 +673,8 @@ class Modal {
     syncModalGlobeSize() {
         const frame = this.modalGlobeFrame;
         if (frame) {
-            if (this.isVerticalModal() && this.modalMetadata && this.modalDetails) {
-                const metaHeight = this.modalMetadata.getBoundingClientRect().height;
-                const titleGap = parseFloat(getComputedStyle(this.modalDetails).rowGap) || 22;
-                const { size, marginBlock } = Modal.computePortraitGlobeLayout({
-                    metaHeight,
-                    titleGap,
-                    viewportWidth: window.innerWidth
-                });
-                frame.style.setProperty('--pop-globe-size', `${size}px`);
-                frame.style.marginBlock = `${marginBlock}px`;
-            } else {
-                frame.style.removeProperty('--pop-globe-size');
-                frame.style.marginBlock = '';
-            }
+            frame.style.removeProperty('--pop-globe-size');
+            frame.style.marginBlock = '';
         }
         const globe = this.globeContainer;
         if (!globe || globe.classList.contains('hidden')) {

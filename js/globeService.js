@@ -134,6 +134,7 @@ class GlobeService {
 
       const target = this._rotationForLatLng(coords.lat, coords.lon, THREE);
       instance.targetRotation = target;
+      this._updateMarker(instance, coords, THREE);
       this.resume(containerEl);
 
       containerEl.classList.remove('hidden');
@@ -238,6 +239,12 @@ class GlobeService {
     globe.rotation.y = -Math.PI / 2;
     group.add(globe);
 
+    const marker = this._createMarker(THREE, renderer);
+    if (marker) {
+      marker.mesh.visible = false;
+      group.add(marker.mesh);
+    }
+
     // State for animation
     state = {
       renderer,
@@ -248,6 +255,7 @@ class GlobeService {
       geometry,
       material,
       texture,
+      marker,
       targetRotation: { x: 0, y: 0 },
       rafId: null,
       onResize: null,
@@ -288,6 +296,50 @@ class GlobeService {
     animate();
 
     return state;
+  }
+
+  _createMarker(THREE, renderer) {
+    const canvas = window.GlobeMarkerLayer?.singleMarkerCanvas?.(4);
+    if (!canvas) return null;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const geometry = new THREE.PlaneGeometry(0.155, 0.155);
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = 2;
+    return { mesh, geometry, material, texture };
+  }
+
+  _updateMarker(state, coords, THREE) {
+    if (!state || !coords) return;
+    if (!state.marker) {
+      state.marker = this._createMarker(THREE, state.renderer);
+      if (state.marker) {
+        state.group.add(state.marker.mesh);
+      }
+    }
+    if (!state.marker) return;
+    const radius = 1.016;
+    const pos = window.GlobeGl?.sphere
+      ? window.GlobeGl.sphere(coords.lon, coords.lat, radius)
+      : [
+          Math.sin(THREE.MathUtils.degToRad(coords.lon)) * Math.cos(THREE.MathUtils.degToRad(coords.lat)) * radius,
+          Math.sin(THREE.MathUtils.degToRad(coords.lat)) * radius,
+          Math.cos(THREE.MathUtils.degToRad(coords.lon)) * Math.cos(THREE.MathUtils.degToRad(coords.lat)) * radius
+        ];
+    const normal = new THREE.Vector3(pos[0], pos[1], pos[2]).normalize();
+    state.marker.mesh.position.set(pos[0], pos[1], pos[2]);
+    state.marker.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    state.marker.mesh.visible = true;
   }
 
   /**
@@ -378,6 +430,7 @@ class GlobeService {
             const THREE = await this._loadThree();
             const target = this._rotationForLatLng(coords.lat, coords.lon, THREE);
             preloadedInstance.targetRotation = target;
+            this._updateMarker(preloadedInstance, coords, THREE);
           }
           
           this._bindResize(preloadedInstance, targetContainer, 160, 160);
@@ -420,6 +473,11 @@ class GlobeService {
       if (state.geometry) state.geometry.dispose();
       if (state.material) state.material.dispose();
       if (state.texture) state.texture.dispose();
+      if (state.marker) {
+        state.marker.geometry?.dispose();
+        state.marker.material?.dispose();
+        state.marker.texture?.dispose();
+      }
       if (state.renderer) {
         state.renderer.dispose();
         if (state.renderer.domElement && state.renderer.domElement.parentNode) {
