@@ -4,13 +4,15 @@
  * Three looks: dark (-1, the old -3 black), gray (0), and light (+1, the
  * old +3 white). The dial itself lives in the radial CONTROL menu.
  */
+const DEFAULT_EXPOSURE = 1;
+
 class ExposureDial {
     constructor() {
         this.exposureValues = [-1, 0, 1];
-        this.currentExposure = -1;
+        this.currentExposure = DEFAULT_EXPOSURE;
 
         if (!this.loadExposurePreference()) {
-            this.setExposure(-1);
+            this.setExposure(DEFAULT_EXPOSURE);
         }
 
         document.addEventListener('keydown', this.handleKeyDown.bind(this));
