@@ -1,0 +1,299 @@
+/* Prototype photo transitions. js/swipeTransition.js sets the geometry on
+   .modal. Without it (?swipe=current) none of the layout below applies. */
+
+.modal[data-swipe-geometry] {
+    --swipe-globe: 168px;
+    --swipe-title-lines: calc(2 * 1.08 * var(--pop-title-size));
+}
+
+.modal[data-swipe-geometry] .modal-globe-frame {
+    --pop-globe-size: var(--swipe-globe);
+}
+
+.modal[data-swipe-geometry] #modal-image {
+    flex-shrink: 0;
+    max-width: none;
+    max-height: none;
+    object-fit: cover;
+}
+
+/* Four rows are always reserved, so the globe does not depend on how many
+   facts a photo has. */
+.modal[data-swipe-geometry] .modal-metadata {
+    --swipe-row-gap: 0.7rem;
+    gap: var(--swipe-row-gap);
+    align-content: start;
+    min-height: calc(4 * 1.45 * var(--pop-label-size) + 3 * var(--swipe-row-gap));
+}
+
+/* A photo without coordinates leaves the globe's place empty. */
+.modal[data-swipe-geometry] .pop-globe:has(> .hidden) {
+    display: block;
+    visibility: hidden;
+}
+
+/* Only the text waits for the detail record. The globe stays up. */
+.modal[data-swipe-geometry] .modal-details.is-pending {
+    visibility: visible;
+    opacity: 1;
+}
+
+.modal[data-swipe-geometry] .is-pending :is(.modal-place, .modal-metadata) {
+    visibility: hidden;
+}
+
+.modal .swipe-ghost {
+    position: absolute;
+    top: 0;
+    left: 0;
+    min-height: 0;
+    margin: 0;
+    visibility: visible;
+    pointer-events: none;
+}
+
+/* --- stage and plate: nothing below the photo moves --- */
+
+/* Two title lines are reserved and filled from the bottom, so a long place
+   name grows upward and the facts keep their place. */
+.modal:is([data-swipe-geometry='stage'], [data-swipe-geometry='plate']) .modal-place {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 2.16em;
+}
+
+.modal:is([data-swipe-geometry='stage'], [data-swipe-geometry='plate']) .modal-place.hidden {
+    visibility: hidden;
+}
+
+.modal:is([data-swipe-geometry='stage'], [data-swipe-geometry='plate']) .modal-image-container {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.modal[data-swipe-geometry='plate'] .modal-content {
+    flex-direction: column;
+    gap: 1.5rem;
+    padding-bottom: 3.25rem;
+}
+
+.modal[data-swipe-geometry='plate'] .modal-image-container {
+    width: 100%;
+    height: auto;
+}
+
+.modal[data-swipe-geometry='plate'] {
+    --swipe-globe: 112px;
+}
+
+.modal[data-swipe-geometry='plate'] .modal-info {
+    flex: 0 0 auto;
+    width: min(100%, 64rem);
+}
+
+.modal[data-swipe-geometry='plate'] .modal-details {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
+    align-items: center;
+    gap: 0 2.5rem;
+}
+
+.modal[data-swipe-geometry='plate'] .modal-place {
+    justify-content: center;
+}
+
+.modal[data-swipe-geometry='plate'] .modal-facts {
+    display: contents;
+}
+
+/* --- unveil: the photo lands first, and the globe travels underneath it --- */
+
+.modal[data-swipe='unveil'] .modal-image-container {
+    z-index: 2;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+    .modal[data-swipe-geometry] {
+        --swipe-caption: calc(
+            var(--swipe-caption-top) + var(--swipe-title-lines) + 1.35rem + 1.25rem +
+            max(var(--swipe-globe), 5.8 * var(--pop-label-size) + 2.1rem)
+        );
+        --swipe-caption-top: 2.2rem;
+    }
+
+    .modal[data-swipe-geometry] .modal-info {
+        justify-content: flex-start;
+        min-height: var(--swipe-caption);
+        padding-top: var(--swipe-caption-top);
+    }
+
+    /* Lined up with the photo's left edge. Beside a very narrow photo the
+       caption runs past the right edge instead of wrapping every fact. */
+    .modal[data-swipe-geometry='flow'] .modal-photo-placed .modal-info {
+        --swipe-inset: calc((100% - var(--modal-photo-w)) / 2);
+        width: min(100% - var(--swipe-inset), max(var(--modal-photo-w), 17rem));
+        margin-right: 0;
+        margin-left: var(--swipe-inset);
+    }
+
+    .modal[data-swipe-geometry] .modal-facts {
+        align-items: flex-start;
+    }
+
+    .modal[data-swipe-geometry] .modal-metadata {
+        --swipe-row-gap: 0.6rem;
+        padding-top: 0.3rem;
+    }
+
+    .modal[data-swipe-geometry='stage'] {
+        --swipe-caption-top: 0.75rem;
+    }
+
+    .modal[data-swipe-geometry='stage'] .modal-image-container {
+        max-height: 58%;
+    }
+
+    .modal[data-swipe-geometry='stage'] .modal-info {
+        width: min(100%, 26rem);
+        height: var(--swipe-caption);
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-content {
+        gap: 0;
+        padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-info {
+        width: min(100%, 30rem);
+        min-height: 0;
+        padding: 0.75rem 0 2.1rem;
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-details {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.85rem 1.25rem;
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-place {
+        justify-content: flex-end;
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-metadata {
+        padding-top: 0;
+    }
+
+    .modal[data-swipe-geometry='plate'] .modal-globe-frame {
+        grid-area: 1 / 2 / 3 / 3;
+        align-self: end;
+        margin-bottom: 0.5rem;
+    }
+
+    /* The globe holds the spot it has beside the tallest photo's facts, and
+       only the text follows the photo. */
+    .modal[data-swipe='unveil'] .modal-info {
+        position: static;
+    }
+
+    .modal[data-swipe='unveil'] .modal-globe-frame {
+        position: absolute;
+        top: calc(var(--swipe-photo-floor) + 2.2rem + 1.08 * var(--pop-title-size) + 1.35rem);
+        right: 1.15rem;
+    }
+
+    .modal[data-swipe='unveil'] .modal-metadata {
+        padding-right: calc(var(--swipe-globe) + 1rem);
+    }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    .modal[data-swipe-geometry] {
+        --swipe-globe: clamp(78px, 26vh, 114px);
+    }
+
+    .modal[data-swipe-geometry] .modal-metadata {
+        --swipe-row-gap: clamp(0.3rem, 1.1vh, 0.45rem);
+    }
+}
+
+@media (min-width: 769px) and (min-height: 521px) {
+    .modal[data-swipe-geometry='plate'] .modal-metadata {
+        --swipe-row-gap: 0.7rem;
+        --pop-label-track: 0.14em;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 1.5rem;
+        min-height: calc(2 * 1.45 * var(--pop-label-size) + var(--swipe-row-gap));
+    }
+}
+
+/* --- Picker. Sits in the blank strip under the caption. --- */
+
+.swipe-picker {
+    position: fixed;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    z-index: 1001;
+    display: flex;
+    padding: 2px;
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+    border-radius: 999px;
+    background: var(--surface);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%);
+    transition: opacity var(--dur-mid) var(--ease), visibility 0s linear var(--dur-mid);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.modal.active ~ .swipe-picker {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+}
+
+.swipe-picker button {
+    position: relative;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-dim);
+    font: 400 0.66rem/22px var(--font-label);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+/* The pill is 28px tall. The tap target is not. */
+.swipe-picker button::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+}
+
+.swipe-picker button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--on-ink);
+}
+
+.swipe-picker button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* The caption column is the clear side of a phone held sideways. */
+@media (orientation: landscape) and (max-height: 520px) {
+    .swipe-picker {
+        right: 0.75rem;
+        left: auto;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .swipe-picker,
+    .modal.active ~ .swipe-picker {
+        transition: none;
+    }
+}

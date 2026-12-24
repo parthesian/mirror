@@ -45,7 +45,8 @@ class PhotoGalleryApp {
             
             // Initialize UI components
             this.gallery = new Gallery(this.imageService, this.imagePreloader, this.globeService);
-            this.modal = new Modal(this.imageService, this.imagePreloader, this.globeService);
+            this.modal = new SwipeTransitionModal(this.imageService, this.imagePreloader, this.globeService);
+            SwipePicker.mount(this.modal);
             this.timeline = new Timeline(this.imageService, this.gallery);
             this.viewMode = new ViewMode(this.imageService, this.gallery, this.timeline);
             this.filmEffects = new FilmEffects();
