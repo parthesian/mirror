@@ -11,7 +11,8 @@
  *   follow    the caption block travels with the glide
  *   morph     the photo frame eases between the two aspect ratios
  *   slide     px the incoming photo still has to travel when it lands
- *   text      metadata timing; shift is the px the new text arrives from
+ *   text      metadata timing; shift is the px the new text arrives from. New
+ *             text waits for the old to clear, so two names never overprint
  */
 const SWIPE_VARIANTS = {
     current: null,
@@ -21,7 +22,7 @@ const SWIPE_VARIANTS = {
         follow: false,
         morph: false,
         slide: 28,
-        text: { out: 120, in: 120, delay: 0, stagger: 0, shiftX: 0, shiftY: 0 }
+        text: { out: 60, in: 90, delay: 45, stagger: 0, shiftX: 0, shiftY: 0 }
     },
     reflow: {
         geometry: 'flow',
@@ -29,7 +30,7 @@ const SWIPE_VARIANTS = {
         follow: true,
         morph: true,
         slide: 16,
-        text: { out: 90, in: 220, delay: 0, stagger: 0, shiftX: 0, shiftY: 5 }
+        text: { out: 65, in: 175, delay: 45, stagger: 0, shiftX: 0, shiftY: 5 }
     },
     unveil: {
         geometry: 'flow',
@@ -45,7 +46,7 @@ const SWIPE_VARIANTS = {
         follow: false,
         morph: false,
         slide: 28,
-        text: { out: 120, in: 180, delay: 0, stagger: 0, shiftX: 8, shiftY: 0 }
+        text: { out: 70, in: 150, delay: 50, stagger: 0, shiftX: 8, shiftY: 0 }
     }
 };
 
