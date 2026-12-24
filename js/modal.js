@@ -345,6 +345,11 @@ class Modal {
             if (thumbUrl) {
                 this.imagePreloader.preloadImage(thumbUrl).then((loaded) => {
                     if (loaded && isCurrent() && this._photoStage === 'placeholder') {
+                        const current = this.imageService.getImageById(this.currentImageId);
+                        if (current) {
+                            this.adoptThumbAspect(current);
+                            this.applyPhotoPlacement(current);
+                        }
                         this.setPhotoSource(thumbUrl, 'thumb');
                     }
                 });
@@ -366,6 +371,7 @@ class Modal {
         if (this.modalImage.getAttribute('src') !== url) {
             this.modalImage.src = url;
         }
+        this.syncPhotoShadow();
     }
 
     renderDetails(image) {
@@ -455,6 +461,37 @@ class Modal {
         return 4 / 3;
     }
 
+    photoAspectResolved(image) {
+        const ratio = Number(image?.aspectRatio);
+        if (image?.aspectRatioKnown && Number.isFinite(ratio) && ratio > 0) {
+            return true;
+        }
+        const thumb = this.imagePreloader.getLoadedImage(image?.thumbnailUrl);
+        return Boolean(thumb?.naturalWidth && thumb?.naturalHeight);
+    }
+
+    adoptThumbAspect(image) {
+        if (!image || image.aspectRatioKnown) {
+            return;
+        }
+        const thumb = this.imagePreloader.getLoadedImage(image.thumbnailUrl);
+        if (!thumb?.naturalWidth || !thumb?.naturalHeight) {
+            return;
+        }
+        image.aspectRatio = thumb.naturalWidth / thumb.naturalHeight;
+        image.aspectRatioKnown = true;
+    }
+
+    syncPhotoShadow(image = this.imageService.getImageById(this.currentImageId)) {
+        if (!this.modalImage) {
+            return;
+        }
+        const hide = this._photoStage === 'placeholder'
+            || this._photoStage === 'error'
+            || !this.photoAspectResolved(image);
+        this.modalImage.classList.toggle('is-unresolved', hide);
+    }
+
     getSafeAreaTop() {
         if (this._safeAreaTop != null) {
             return this._safeAreaTop;
@@ -528,6 +565,7 @@ class Modal {
             container.style.marginTop = '';
             this.modalContent.style.removeProperty('--modal-photo-w');
         }
+        this.syncPhotoShadow(image);
     }
 
     /**
@@ -595,11 +633,13 @@ class Modal {
         const natural = width / height;
         const matchesFrame = Math.abs(this._frameAspect - natural) < 0.02;
         if (image.aspectRatioKnown && matchesFrame) {
+            this.syncPhotoShadow(image);
             return;
         }
         image.aspectRatio = natural;
         image.aspectRatioKnown = true;
         if (matchesFrame) {
+            this.syncPhotoShadow(image);
             return;
         }
         this.applyPhotoPlacement(image);
@@ -613,6 +653,12 @@ class Modal {
         this.modalImageContainer.style.height = '';
         this.modalImageContainer.style.marginTop = '';
         this.modalContent.style.removeProperty('--modal-photo-w');
+        if (this.modalImage) {
+            this.modalImage.style.width = '';
+            this.modalImage.style.height = '';
+            this.modalImage.classList.remove('is-unresolved');
+        }
+        this._frameAspect = 0;
     }
 
     /**
@@ -1419,7 +1465,8 @@ class Modal {
         const direction = dx < 0 ? 'next' : 'previous';
         const travel = this.peekAdjacentImage(this.currentImageId, direction) ? dx : dx * 0.35;
         image.style.transition = 'none';
-        image.style.transform = `translateX(${travel}px)`;
+        image.style.willChange = 'transform';
+        image.style.transform = `translate3d(${travel}px, 0px, 0px)`;
         gesture.dragged = true;
     }
 
@@ -1427,6 +1474,7 @@ class Modal {
         this.resetPhotoZoomState();
         const image = this.modalImage;
         if (!image) return;
+        image.style.willChange = '';
         const transform = image.style.transform;
         const transition = image.style.transition;
         if ((!transform || transform === 'none') && !transition) return;
@@ -1455,6 +1503,7 @@ class Modal {
             if (image.style.transition.startsWith('transform')) {
                 image.style.transition = '';
             }
+            image.style.willChange = '';
         };
         image.addEventListener('transitionend', done);
         window.setTimeout(done, 280);

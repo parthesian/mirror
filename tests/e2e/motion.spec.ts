@@ -47,7 +47,7 @@ test('a reduced-motion swipe does not leave the photo offset', async ({ browser 
         fire('touchcancel', x - 90, y);
         return { dragged, transform: getComputedStyle(image).transform };
     })()`)) as { dragged: string; transform: string };
-    expect(result.dragged).toBe('translateX(-254px)');
+    expect(result.dragged).toBe('translate3d(-254px, 0px, 0px)');
     expect(result.transform).toBe('none');
     await context.close();
 });
@@ -93,15 +93,27 @@ test('a short drag clears the inline transform once it settles', async ({ browse
         fire('touchstart', x, y);
         fire('touchmove', x - 30, y);
         const dragged = image.style.transform;
+        const willChange = image.style.willChange;
+        const transition = image.style.transition;
         await new Promise((resolve) => requestAnimationFrame(resolve));
         fire('touchend', x - 30, y);
         return {
             dragged,
+            willChange,
+            transition,
             target: image.style.transform,
             inline: image.style.transition
         };
-    })()`)) as { dragged: string; target: string; inline: string };
-    expect(during.dragged).toBe('translateX(-30px)');
+    })()`)) as {
+        dragged: string;
+        willChange: string;
+        transition: string;
+        target: string;
+        inline: string;
+    };
+    expect(during.dragged).toBe('translate3d(-30px, 0px, 0px)');
+    expect(during.willChange).toBe('transform');
+    expect(during.transition).toBe('none');
     expect(during.target).toBe('none');
     expect(during.inline.startsWith('transform')).toBe(true);
     await page.waitForTimeout(320);
@@ -109,13 +121,192 @@ test('a short drag clears the inline transform once it settles', async ({ browse
         const image = document.getElementById('modal-image');
         return {
             inline: image.style.transition,
+            willChange: image.style.willChange,
             transform: getComputedStyle(image).transform,
             property: getComputedStyle(image).transitionProperty
         };
-    })()`)) as { inline: string; transform: string; property: string };
+    })()`)) as { inline: string; willChange: string; transform: string; property: string };
     expect(after.inline).toBe('');
+    expect(after.willChange).toBe('');
     expect(after.transform).toBe('none');
     expect(after.property).not.toBe('transform');
+    await context.close();
+});
+
+test('mobile portrait photo shadow is unclipped, hugs the frame, and stays locked while dragging', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    const settled = (await page.evaluate(`(async () => {
+        const images = window.app.imageService.images;
+        const portrait = images.find((image) => image.height > image.width);
+        const landscape = images.find((image) => image.width > image.height * 1.3);
+        const square = images.find((image) => image.width === image.height);
+        const measure = async (id) => {
+            await window.app.modal.open(id);
+            const image = document.getElementById('modal-image');
+            await new Promise((resolve) => {
+                if (image.naturalWidth > 1 && !image.classList.contains('is-placeholder')) {
+                    resolve();
+                    return;
+                }
+                image.addEventListener('load', resolve, { once: true });
+            });
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const content = document.querySelector('.modal-content');
+            const container = document.querySelector('.modal-image-container');
+            const box = image.getBoundingClientRect();
+            const style = getComputedStyle(image);
+            return {
+                aspect: box.width / box.height,
+                natural: image.naturalWidth / image.naturalHeight,
+                shadow: style.boxShadow,
+                overflow: getComputedStyle(container).overflow,
+                contentOverflowX: getComputedStyle(content).overflowX,
+                contentOverflowY: getComputedStyle(content).overflowY,
+                scrollOverflowX: content.scrollWidth - content.clientWidth,
+                pageOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                unresolved: image.classList.contains('is-unresolved'),
+            };
+        };
+        return {
+            portrait: await measure(portrait.id),
+            landscape: await measure(landscape.id),
+            square: await measure(square.id),
+        };
+    })()`)) as {
+        portrait: {
+            aspect: number;
+            natural: number;
+            shadow: string;
+            overflow: string;
+            contentOverflowX: string;
+            contentOverflowY: string;
+            scrollOverflowX: number;
+            pageOverflowX: number;
+            unresolved: boolean;
+        };
+        landscape: { aspect: number; natural: number; shadow: string; unresolved: boolean };
+        square: { aspect: number; natural: number; shadow: string; unresolved: boolean };
+    };
+
+    for (const shot of [settled.portrait, settled.landscape, settled.square]) {
+        expect(Math.abs(shot.aspect - shot.natural)).toBeLessThan(0.02);
+        expect(shot.shadow).not.toBe('none');
+        expect(shot.unresolved).toBe(false);
+    }
+    expect(settled.portrait.overflow).toBe('visible');
+    expect(settled.portrait.contentOverflowX).toBe('hidden');
+    expect(settled.portrait.contentOverflowY).toBe('auto');
+    expect(settled.portrait.scrollOverflowX).toBeLessThanOrEqual(0);
+    expect(settled.portrait.pageOverflowX).toBeLessThanOrEqual(0);
+
+    const dragged = (await page.evaluate(`(async () => {
+        const image = document.getElementById('modal-image');
+        const rect = image.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        function fire(type, clientX, clientY) {
+            const touch = new Touch({
+                identifier: 1,
+                target: image,
+                clientX,
+                clientY,
+                pageX: clientX,
+                pageY: clientY
+            });
+            const ended = type === 'touchend';
+            image.dispatchEvent(new TouchEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                touches: ended ? [] : [touch],
+                targetTouches: ended ? [] : [touch],
+                changedTouches: [touch]
+            }));
+        }
+        fire('touchstart', x, y);
+        fire('touchmove', x + 72, y);
+        const during = {
+            transform: image.style.transform,
+            willChange: image.style.willChange,
+            transition: image.style.transition,
+            shadow: getComputedStyle(image).boxShadow,
+        };
+        fire('touchend', x + 72, y);
+        return during;
+    })()`)) as { transform: string; willChange: string; transition: string; shadow: string };
+    expect(dragged.transform).toBe('translate3d(72px, 0px, 0px)');
+    expect(dragged.willChange).toBe('transform');
+    expect(dragged.transition).toBe('none');
+    expect(dragged.shadow).not.toBe('none');
+    await context.close();
+});
+
+test('unknown photo dimensions keep the shadow hidden until the frame matches the pixels', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    const early = (await page.evaluate(`(async () => {
+        const image = window.app.imageService.images.find((entry) => entry.height > entry.width * 1.2);
+        const preloader = window.app.imagePreloader;
+        preloader.loadedImages.delete(image.thumbnailUrl);
+        preloader.loadedImages.delete(image.url);
+        image.width = null;
+        image.height = null;
+        image.aspectRatio = 4 / 3;
+        image.aspectRatioKnown = false;
+        const opening = window.app.modal.open(image.id);
+        const photo = document.getElementById('modal-image');
+        const unresolved = photo.classList.contains('is-unresolved') || photo.classList.contains('is-placeholder');
+        const shadow = getComputedStyle(photo).boxShadow;
+        await opening;
+        return {
+            unresolved,
+            shadow,
+            known: image.aspectRatioKnown,
+            stage: window.app.modal._photoStage,
+        };
+    })()`)) as { unresolved: boolean; shadow: string; known: boolean; stage: string };
+    if (!early.known) {
+        expect(early.unresolved).toBe(true);
+        expect(early.shadow).toBe('none');
+    }
+
+    await page.waitForFunction(
+        `(() => {
+            const image = document.getElementById('modal-image');
+            return image && image.naturalWidth > 1 && !image.classList.contains('is-placeholder') && !image.classList.contains('is-unresolved');
+        })()`,
+    );
+    const settled = (await page.evaluate(`(() => {
+        const image = document.getElementById('modal-image');
+        const box = image.getBoundingClientRect();
+        const content = document.querySelector('.modal-content');
+        return {
+            aspect: box.width / box.height,
+            natural: image.naturalWidth / image.naturalHeight,
+            shadow: getComputedStyle(image).boxShadow,
+            scrollOverflowX: content.scrollWidth - content.clientWidth,
+        };
+    })()`)) as { aspect: number; natural: number; shadow: string; scrollOverflowX: number };
+    expect(Math.abs(settled.aspect - settled.natural)).toBeLessThan(0.02);
+    expect(settled.shadow).not.toBe('none');
+    expect(settled.scrollOverflowX).toBeLessThanOrEqual(0);
     await context.close();
 });
 
