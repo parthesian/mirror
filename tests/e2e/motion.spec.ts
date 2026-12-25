@@ -1,141 +1,155 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-test('a reduced-motion swipe does not leave the photo offset', async ({ browser }) => {
+const touchHelpers = `
+    const photo = document.getElementById('modal-image');
+    const fire = (type, x, y) => {
+        const touch = new Touch({ identifier: 1, target: photo, clientX: x, clientY: y, pageX: x, pageY: y });
+        const ended = type === 'touchend' || type === 'touchcancel';
+        photo.dispatchEvent(new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches: ended ? [] : [touch],
+            targetTouches: ended ? [] : [touch],
+            changedTouches: [touch]
+        }));
+    };
+    const drag = (dx) => {
+        const rect = photo.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const sign = Math.sign(dx);
+        fire('touchstart', x, y);
+        fire('touchmove', x + sign * 10, y);
+        fire('touchmove', x + sign * 10 + dx, y);
+        return () => fire('touchend', x + sign * 10 + dx, y);
+    };
+    const boxOf = (node) => {
+        const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = node;
+        return [offsetLeft, offsetTop, offsetWidth, offsetHeight].map(Math.round);
+    };
+    const landed = async () => {
+        while (window.modal.transit) await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+`;
+
+async function openPhoto(page: Page, index: number) {
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+    await page.evaluate(`window.modal.open(window.app.imageService.images[${index}].id)`);
+    await expect(page.locator('#modal.active')).toBeVisible();
+    await page.waitForFunction(
+        `document.getElementById('modal-image').naturalWidth > 1 && window.modal._photoStage === 'full'`,
+    );
+}
+
+test('a reduced-motion swipe lands at once and leaves nothing behind', async ({ browser }) => {
     const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         reducedMotion: 'reduce',
         hasTouch: true,
     });
     const page = await context.newPage();
-    await page.goto('/?mock=1');
-    await expect(page.locator('.gallery-item').first()).toBeVisible();
-    await page.locator('.gallery-item').first().click();
-    await expect(page.locator('#modal.active')).toBeVisible();
-    await page.waitForFunction(
-        `document.getElementById('modal-image') && document.getElementById('modal-image').naturalWidth > 0`,
-    );
+    await openPhoto(page, 0);
     const result = (await page.evaluate(`(async () => {
-        function fire(type, x, y) {
-            const target = document.getElementById('modal-image');
-            const touch = new Touch({
-                identifier: 1,
-                target,
-                clientX: x,
-                clientY: y,
-                pageX: x,
-                pageY: y
-            });
-            const ended = type === 'touchend' || type === 'touchcancel';
-            target.dispatchEvent(new TouchEvent(type, {
-                bubbles: true,
-                cancelable: true,
-                touches: ended ? [] : [touch],
-                targetTouches: ended ? [] : [touch],
-                changedTouches: [touch]
-            }));
-        }
-        const image = document.getElementById('modal-image');
-        const rect = image.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        fire('touchstart', x, y);
-        fire('touchmove', x - 254, y);
-        const dragged = image.style.transform;
-        fire('touchend', x - 254, y);
-        fire('touchstart', x, y);
-        fire('touchmove', x - 90, y);
-        fire('touchcancel', x - 90, y);
-        return { dragged, transform: getComputedStyle(image).transform };
-    })()`)) as { dragged: string; transform: string };
-    expect(result.dragged).toBe('translate3d(-254px, 0px, 0px)');
-    expect(result.transform).toBe('none');
+        ${touchHelpers}
+        const before = window.modal.currentImageId;
+        drag(-200)();
+        await landed();
+        const after = window.modal.currentImageId;
+        drag(-90);
+        fire('touchcancel', 0, 0);
+        await landed();
+        return {
+            moved: before !== after,
+            kept: window.modal.currentImageId === after,
+            frames: document.querySelectorAll('.frame').length,
+            transform: getComputedStyle(photo).transform,
+            opacity: getComputedStyle(photo).opacity
+        };
+    })()`)) as object;
+    expect(result).toEqual({
+        moved: true,
+        kept: true,
+        frames: 0,
+        transform: 'none',
+        opacity: '1',
+    });
     await context.close();
 });
 
-test('a short drag clears the inline transform once it settles', async ({ browser }) => {
+test('a short drag puts the photo and its caption back', async ({ browser }) => {
     const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         reducedMotion: 'no-preference',
         hasTouch: true,
     });
     const page = await context.newPage();
-    await page.goto('/?mock=1');
-    await expect(page.locator('.gallery-item').first()).toBeVisible();
-    await page.locator('.gallery-item').first().click();
-    await expect(page.locator('#modal.active')).toBeVisible();
-    await page.waitForFunction(
-        `document.getElementById('modal-image') && document.getElementById('modal-image').naturalWidth > 0`,
-    );
-    const during = (await page.evaluate(`(async () => {
-        function fire(type, x, y) {
-            const target = document.getElementById('modal-image');
-            const touch = new Touch({
-                identifier: 1,
-                target,
-                clientX: x,
-                clientY: y,
-                pageX: x,
-                pageY: y
-            });
-            const ended = type === 'touchend';
-            target.dispatchEvent(new TouchEvent(type, {
-                bubbles: true,
-                cancelable: true,
-                touches: ended ? [] : [touch],
-                targetTouches: ended ? [] : [touch],
-                changedTouches: [touch]
-            }));
-        }
-        const image = document.getElementById('modal-image');
-        const rect = image.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        fire('touchstart', x, y);
-        fire('touchmove', x - 30, y);
-        const dragged = image.style.transform;
-        const willChange = image.style.willChange;
-        const transition = image.style.transition;
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        fire('touchend', x - 30, y);
+    await openPhoto(page, 0);
+    const result = (await page.evaluate(`(async () => {
+        ${touchHelpers}
+        const before = window.modal.currentImageId;
+        const release = drag(-40);
+        const frames = document.querySelectorAll('.frame').length;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        release();
+        await landed();
         return {
-            dragged,
-            willChange,
-            transition,
-            target: image.style.transform,
-            inline: image.style.transition
+            frames,
+            same: window.modal.currentImageId === before,
+            left: document.querySelectorAll('.frame').length,
+            caption: document.querySelector('.modal-details').style.opacity
         };
-    })()`)) as {
-        dragged: string;
-        willChange: string;
-        transition: string;
-        target: string;
-        inline: string;
-    };
-    expect(during.dragged).toBe('translate3d(-30px, 0px, 0px)');
-    expect(during.willChange).toBe('transform');
-    expect(during.transition).toBe('none');
-    expect(during.target).toBe('none');
-    expect(during.inline.startsWith('transform')).toBe(true);
-    await page.waitForTimeout(320);
-    const after = (await page.evaluate(`(() => {
-        const image = document.getElementById('modal-image');
-        return {
-            inline: image.style.transition,
-            willChange: image.style.willChange,
-            transform: getComputedStyle(image).transform,
-            property: getComputedStyle(image).transitionProperty
-        };
-    })()`)) as { inline: string; willChange: string; transform: string; property: string };
-    expect(after.inline).toBe('');
-    expect(after.willChange).toBe('');
-    expect(after.transform).toBe('none');
-    expect(after.property).not.toBe('transform');
+    })()`)) as object;
+    expect(result).toEqual({ frames: 2, same: true, left: 0, caption: '' });
     await context.close();
 });
 
-test('mobile portrait photo shadow is unclipped, hugs the frame, and stays locked while dragging', async ({
+test('develop trades two photos of different shapes without resizing either', async ({
     browser,
 }) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+    });
+    const page = await context.newPage();
+    await openPhoto(page, 0);
+    const result = (await page.evaluate(`(async () => {
+        ${touchHelpers}
+        const from = boxOf(photo);
+        const rest = [photo.parentElement.offsetLeft + from[0], photo.parentElement.offsetTop + from[1], from[2], from[3]];
+        const shadow = getComputedStyle(photo).boxShadow;
+        const release = drag(-160);
+        const [leaving, entering] = document.querySelectorAll('.frame');
+        const boxes = [boxOf(leaving), boxOf(entering)];
+        const shadows = [leaving, entering].map((frame) => getComputedStyle(frame).boxShadow);
+        const veils = [leaving.querySelector('.frame-veil') !== null, entering.querySelector('.frame-veil') !== null];
+        release();
+        await landed();
+        const next = [
+            photo.parentElement.offsetLeft + photo.offsetLeft,
+            photo.parentElement.offsetTop + photo.offsetTop,
+            photo.offsetWidth,
+            photo.offsetHeight
+        ].map(Math.round);
+        return { rest, next, boxes, veils, sameShadow: shadows.every((value) => value === shadow), shadow };
+    })()`)) as {
+        rest: number[];
+        next: number[];
+        boxes: number[][];
+        veils: boolean[];
+        sameShadow: boolean;
+        shadow: string;
+    };
+    expect(result.boxes[0]).toEqual(result.rest);
+    expect(result.boxes[1]).toEqual(result.next);
+    expect(result.next[3]).not.toBe(result.rest[3]);
+    expect(result.veils).toEqual([false, true]);
+    expect(result.shadow).not.toBe('none');
+    expect(result.sameShadow).toBe(true);
+    await context.close();
+});
+
+test('mobile portrait photo shadow is unclipped and hugs the frame', async ({ browser }) => {
     const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         hasTouch: true,
@@ -208,45 +222,6 @@ test('mobile portrait photo shadow is unclipped, hugs the frame, and stays locke
     expect(settled.portrait.contentOverflowY).toBe('auto');
     expect(settled.portrait.scrollOverflowX).toBeLessThanOrEqual(0);
     expect(settled.portrait.pageOverflowX).toBeLessThanOrEqual(0);
-
-    const dragged = (await page.evaluate(`(async () => {
-        const image = document.getElementById('modal-image');
-        const rect = image.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        function fire(type, clientX, clientY) {
-            const touch = new Touch({
-                identifier: 1,
-                target: image,
-                clientX,
-                clientY,
-                pageX: clientX,
-                pageY: clientY
-            });
-            const ended = type === 'touchend';
-            image.dispatchEvent(new TouchEvent(type, {
-                bubbles: true,
-                cancelable: true,
-                touches: ended ? [] : [touch],
-                targetTouches: ended ? [] : [touch],
-                changedTouches: [touch]
-            }));
-        }
-        fire('touchstart', x, y);
-        fire('touchmove', x + 72, y);
-        const during = {
-            transform: image.style.transform,
-            willChange: image.style.willChange,
-            transition: image.style.transition,
-            shadow: getComputedStyle(image).boxShadow,
-        };
-        fire('touchend', x + 72, y);
-        return during;
-    })()`)) as { transform: string; willChange: string; transition: string; shadow: string };
-    expect(dragged.transform).toBe('translate3d(72px, 0px, 0px)');
-    expect(dragged.willChange).toBe('transform');
-    expect(dragged.transition).toBe('none');
-    expect(dragged.shadow).not.toBe('none');
     await context.close();
 });
 
@@ -376,66 +351,6 @@ test('reduced motion keeps shuffled tiles from gliding or fading', async ({ brow
     await context.close();
 });
 
-test('changing photos keeps the globe round and does not ghost the photo', async ({ browser }) => {
-    const context = await browser.newContext({
-        viewport: { width: 390, height: 844 },
-        hasTouch: true,
-    });
-    const page = await context.newPage();
-    await page.goto('/?mock=1');
-    await expect(page.locator('.gallery-item').first()).toBeVisible();
-    const firstId = (await page.evaluate(`window.app.imageService.images[0].id`)) as string;
-    await page.evaluate(`window.app.modal.open(${JSON.stringify(firstId)})`);
-    await page.waitForFunction(
-        `document.getElementById('modal-image') && document.getElementById('modal-image').naturalWidth > 0 && document.querySelector('#modal-globe canvas')`,
-    );
-    const wide = (await page.evaluate(`(() => {
-        const globe = document.getElementById('modal-globe').getBoundingClientRect();
-        const frame = document.querySelector('.modal-globe-frame').getBoundingClientRect();
-        return {
-            w: Math.round(globe.width),
-            h: Math.round(globe.height),
-            expected: Math.round(frame.width)
-        };
-    })()`)) as { w: number; h: number; expected: number };
-    expect(Math.abs(wide.w - wide.h)).toBeLessThanOrEqual(1);
-    expect(Math.abs(wide.w - wide.expected)).toBeLessThanOrEqual(1);
-    expect(wide.w).toBeGreaterThanOrEqual(88);
-    expect(wide.w).toBeLessThanOrEqual(124);
-
-    const changed = (await page.evaluate(`(async () => {
-        await window.app.modal.showNextImage();
-        const image = document.getElementById('modal-image');
-        const globe = document.getElementById('modal-globe').getBoundingClientRect();
-        const canvas = document.querySelector('#modal-globe canvas');
-        const frame = document.querySelector('.modal-globe-frame').getBoundingClientRect();
-        const sizing = image.getAnimations().some((entry) => entry.transitionProperty === 'width' || entry.transitionProperty === 'height');
-        return {
-            ghosts: document.querySelectorAll('.modal-photo-ghost').length,
-            sizing,
-            w: Math.round(globe.width),
-            h: Math.round(globe.height),
-            canvasW: canvas.clientWidth,
-            canvasH: canvas.clientHeight,
-            expected: Math.round(frame.width)
-        };
-    })()`)) as {
-        ghosts: number;
-        sizing: boolean;
-        w: number;
-        h: number;
-        canvasW: number;
-        canvasH: number;
-        expected: number;
-    };
-    expect(changed.ghosts).toBe(0);
-    expect(changed.sizing).toBe(false);
-    expect(Math.abs(changed.w - changed.h)).toBeLessThanOrEqual(1);
-    expect(Math.abs(changed.canvasW - changed.canvasH)).toBeLessThanOrEqual(1);
-    expect(Math.abs(changed.w - changed.expected)).toBeLessThanOrEqual(1);
-    await context.close();
-});
-
 test('a pinch scales the photo and a swipe does not change it', async ({ browser }) => {
     const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -492,12 +407,6 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
         const pinched = image.style.transform;
         const container = document.querySelector('.modal-image-container');
         const info = document.querySelector('.modal-info');
-        const globeFrame = document.querySelector('.modal-globe-frame');
-        const globeBox = globeFrame.getBoundingClientRect();
-        const hitAtGlobe = document.elementFromPoint(
-            globeBox.left + globeBox.width / 2,
-            globeBox.top + globeBox.height / 2,
-        )?.id;
         return {
             tapped,
             afterSwipe,
@@ -506,8 +415,6 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
             still,
             containerZ: Number(getComputedStyle(container).zIndex),
             infoZ: Number(getComputedStyle(info).zIndex),
-            globeIsolation: getComputedStyle(globeFrame).isolation,
-            hitAtGlobe,
         };
     })()`)) as {
         tapped: string;
@@ -517,108 +424,70 @@ test('a pinch scales the photo and a swipe does not change it', async ({ browser
         still: string;
         containerZ: number;
         infoZ: number;
-        globeIsolation: string;
-        hitAtGlobe: string | undefined;
     };
     expect(pinched.tapped).toContain('scale(2.5)');
     expect(pinched.afterSwipe).toContain('scale(2.5)');
     expect(pinched.pinched).toContain('scale(4)');
     expect(pinched.still).toBe(pinched.id);
-    expect(pinched.globeIsolation).toBe('isolate');
     expect(pinched.containerZ).toBeGreaterThan(pinched.infoZ);
-    expect(pinched.hitAtGlobe).toBe('modal-image');
     await context.close();
 });
 
-test('mobile globe aligns with metadata across line counts, landscape fits without scroll, and exposures reuse site surfaces', async ({
+test('the caption fits every phone, holds its column in landscape, and exposures reuse site surfaces', async ({
     browser,
 }) => {
     const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         hasTouch: true,
+        reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    await page.goto('/?mock=1');
-    await expect(page.locator('.gallery-item').first()).toBeVisible();
+    await openPhoto(page, 0);
+    const longest = {
+        location: 'San Pedro de Atacama',
+        state: 'Antofagasta',
+        country: 'United States',
+        camera: 'Rolleicord Vb White Face',
+        film: 'Kodak Ektacolor Pro 400',
+    };
+    const shapes = (await page.evaluate(`(() => {
+        const images = window.app.imageService.images;
+        return [
+            images.find((image) => image.height > image.width * 1.6).id,
+            images.find((image) => image.width > image.height * 2).id
+        ];
+    })()`)) as string[];
 
-    const cases = [
-        { country: '', timestamp: '2026-10-11', camera: '', film: '' },
-        { country: 'Turkey', timestamp: '2026-10-11', camera: '', film: '' },
-        { country: 'Portugal', timestamp: '2026-10-03', camera: 'Canon EOS 80D', film: '' },
-        {
-            country: 'USA',
-            timestamp: '2026-12-06',
-            camera: 'Rolleicord Vb White Face',
-            film: 'Kodak Ektacolor Pro 400',
-        },
-    ];
-
-    const portraitResults: Array<{
-        delta: number;
-        titleClear: number;
-        titleGap: number;
-        globeW: number;
-        globeH: number;
-    }> = [];
-    for (const meta of cases) {
-        const result = (await page.evaluate(`(async (meta) => {
-            const svc = window.app.imageService;
-            const id = svc.images[0].id;
-            await svc.ensurePhotoDetail(id);
-            const image = svc.getImageById(id);
-            Object.assign(image, { location: 'Lisbon', state: '', latitude: 38.72, longitude: -9.14 }, meta);
-            await window.app.modal.open(id);
-            const content = document.querySelector('.modal-content');
-            const title = document.getElementById('modal-location').getBoundingClientRect();
-            const facts = document.querySelector('.modal-metadata').getBoundingClientRect();
-            const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
-            const factsMid = facts.top + facts.height / 2;
-            const globeMid = globe.top + globe.height / 2;
-            return {
-                delta: Math.abs(globeMid - factsMid),
-                titleClear: globe.top - title.bottom,
-                titleGap: facts.top - title.bottom,
-                globeW: Math.round(globe.width),
-                globeH: Math.round(globe.height),
-                scrollOverflowX: content.scrollWidth - content.clientWidth,
-                scrollOverflowY: content.scrollHeight - content.clientHeight,
-            };
-        })(${JSON.stringify(meta)})`)) as {
-            delta: number;
-            titleClear: number;
-            titleGap: number;
-            globeW: number;
-            globeH: number;
-            scrollOverflowX: number;
-            scrollOverflowY: number;
-        };
-        expect(result.delta).toBeLessThanOrEqual(2);
-        expect(result.titleClear).toBeGreaterThanOrEqual(4);
-        expect(Math.abs(result.globeW - result.globeH)).toBeLessThanOrEqual(1);
-        expect(result.scrollOverflowX).toBeLessThanOrEqual(0);
-        expect(result.scrollOverflowY).toBeLessThanOrEqual(0);
-        portraitResults.push(result);
+    for (const viewport of [
+        { width: 412, height: 915 },
+        { width: 390, height: 844 },
+        { width: 390, height: 664 },
+        { width: 375, height: 667 },
+        { width: 320, height: 568 },
+    ]) {
+        await page.setViewportSize(viewport);
+        for (const id of shapes) {
+            const fit = (await page.evaluate(`(async () => {
+                const service = window.app.imageService;
+                await service.ensurePhotoDetail('${id}');
+                Object.assign(service.getImageById('${id}'), ${JSON.stringify(longest)});
+                await window.modal.open('${id}');
+                window.modal.onViewportChange();
+                const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+                const content = document.querySelector('.modal-content');
+                return {
+                    overflowX: content.scrollWidth - content.clientWidth,
+                    overflowY: content.scrollHeight - content.clientHeight,
+                    captionBelowPhoto: box('#modal-location').top - box('#modal-image').bottom,
+                    photoHeight: box('#modal-image').height
+                };
+            })()`)) as Record<string, number>;
+            expect(fit.overflowX).toBeLessThanOrEqual(0);
+            expect(fit.overflowY).toBeLessThanOrEqual(0);
+            expect(fit.captionBelowPhoto).toBeGreaterThan(8);
+            expect(fit.photoHeight).toBeGreaterThan(100);
+        }
     }
-    const [, twoLines, threeLines, fourLines] = portraitResults;
-    if (!twoLines || !threeLines || !fourLines) {
-        throw new Error('Expected 2-, 3-, and 4-line portrait measurements');
-    }
-    expect(twoLines.globeW).toBeLessThan(threeLines.globeW);
-    expect(threeLines.globeW).toBeLessThan(fourLines.globeW);
-    expect(Math.abs(twoLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
-    expect(Math.abs(threeLines.titleGap - fourLines.titleGap)).toBeLessThanOrEqual(1);
-
-    await page.setViewportSize({ width: 412, height: 915 });
-    const tallPortrait = (await page.evaluate(`(() => {
-        window.app.modal.onViewportChange();
-        const content = document.querySelector('.modal-content');
-        return {
-            overflowX: content.scrollWidth - content.clientWidth,
-            overflowY: content.scrollHeight - content.clientHeight,
-        };
-    })()`)) as { overflowX: number; overflowY: number };
-    expect(tallPortrait.overflowX).toBeLessThanOrEqual(0);
-    expect(tallPortrait.overflowY).toBeLessThanOrEqual(0);
 
     const surfaces = (await page.evaluate(`(() => {
         const modal = document.getElementById('modal');
@@ -632,11 +501,7 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
             gray: read('exposure-0'),
             white: read('exposure-1'),
         };
-    })()`)) as {
-        dark: { bg: string; color: string };
-        gray: { bg: string; color: string };
-        white: { bg: string; color: string };
-    };
+    })()`)) as Record<'dark' | 'gray' | 'white', { bg: string; color: string }>;
     expect(surfaces.dark.bg).toBe('rgb(29, 20, 15)');
     expect(surfaces.gray).toEqual({ bg: 'rgb(168, 168, 168)', color: 'rgb(51, 51, 51)' });
     expect(surfaces.white).toEqual({ bg: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' });
@@ -647,35 +512,34 @@ test('mobile globe aligns with metadata across line counts, landscape fits witho
         { width: 740, height: 360 },
     ]) {
         await page.setViewportSize(viewport);
-        const landscape = (await page.evaluate(`(() => {
-            window.app.modal.onViewportChange();
-            const content = document.querySelector('.modal-content');
-            const img = document.getElementById('modal-image').getBoundingClientRect();
-            const info = document.querySelector('.modal-info').getBoundingClientRect();
-            const title = document.getElementById('modal-location').getBoundingClientRect();
-            const facts = document.querySelector('.modal-metadata').getBoundingClientRect();
-            const globe = document.querySelector('.modal-globe-frame').getBoundingClientRect();
-            return {
-                sideBySide: info.left >= img.right - 1,
-                stacked: title.bottom < facts.top && facts.bottom < globe.top,
-                overflowX: content.scrollWidth - content.clientWidth,
-                overflowY: content.scrollHeight - content.clientHeight,
-                globeW: Math.round(globe.width),
-                globeH: Math.round(globe.height),
+        const columns: number[] = [];
+        for (const id of shapes) {
+            const landscape = (await page.evaluate(`(async () => {
+                await window.modal.open('${id}');
+                window.modal.onViewportChange();
+                const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+                const content = document.querySelector('.modal-content');
+                return {
+                    gap: box('.modal-info').left - box('#modal-image').right,
+                    column: Math.round(box('.modal-info').left),
+                    stacked: box('.modal-metadata').top - box('#modal-location').bottom,
+                    overflowX: content.scrollWidth - content.clientWidth,
+                    overflowY: content.scrollHeight - content.clientHeight
+                };
+            })()`)) as {
+                gap: number;
+                column: number;
+                stacked: number;
+                overflowX: number;
+                overflowY: number;
             };
-        })()`)) as {
-            sideBySide: boolean;
-            stacked: boolean;
-            overflowX: number;
-            overflowY: number;
-            globeW: number;
-            globeH: number;
-        };
-        expect(landscape.sideBySide).toBe(true);
-        expect(landscape.stacked).toBe(true);
-        expect(landscape.overflowX).toBeLessThanOrEqual(0);
-        expect(landscape.overflowY).toBeLessThanOrEqual(1);
-        expect(Math.abs(landscape.globeW - landscape.globeH)).toBeLessThanOrEqual(1);
+            expect(landscape.gap).toBeGreaterThan(0);
+            expect(landscape.stacked).toBeGreaterThan(0);
+            expect(landscape.overflowX).toBeLessThanOrEqual(0);
+            expect(landscape.overflowY).toBeLessThanOrEqual(1);
+            columns.push(landscape.column);
+        }
+        expect(new Set(columns).size).toBe(1);
     }
 
     await context.close();

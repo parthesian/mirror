@@ -59,6 +59,16 @@ interface GlobeWindow {
         outline(feature: Feature | null): { features: { geometry: { type: string } }[] };
         lines: Lines;
     };
+    Spring: {
+        ramp(from: number, to: number, t: number): number;
+        run(options: {
+            from: number;
+            to: number;
+            velocity?: number;
+            speed?: number;
+            onFrame: (value: number) => void;
+        }): { stop(): void; done: Promise<boolean> };
+    };
 }
 
 function loadGlobe(): GlobeWindow {
@@ -68,6 +78,7 @@ function loadGlobe(): GlobeWindow {
         json: async () => JSON.parse(readFileSync(join(repoRoot, 'public', url), 'utf8')),
     });
     for (const file of [
+        'spring.js',
         'locationModel.js',
         'globeGl.js',
         'globeRoutes.js',
@@ -395,5 +406,25 @@ describe('country boundaries', () => {
         expect(boundaries.countryFeatureKey(italy)).toBe('ITA');
         expect(boundaries.outline(italy).features[0]?.geometry.type).toBe('MultiLineString');
         expect(boundaries.outline(null).features).toEqual([]);
+    });
+});
+
+describe('spring helpers', () => {
+    it('clamps ramp between 0 and 1 across its window', () => {
+        expect(globe.Spring.ramp(0.2, 0.8, 0.1)).toBe(0);
+        expect(globe.Spring.ramp(0.2, 0.8, 0.5)).toBeCloseTo(0.5, 6);
+        expect(globe.Spring.ramp(0.2, 0.8, 0.9)).toBe(1);
+    });
+
+    it('settles synchronously when already at rest', async () => {
+        const frames: number[] = [];
+        const run = globe.Spring.run({
+            from: 1,
+            to: 1,
+            velocity: 0,
+            onFrame: (value) => frames.push(value),
+        });
+        expect(await run.done).toBe(true);
+        expect(frames).toEqual([1]);
     });
 });

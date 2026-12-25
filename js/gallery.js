@@ -2,7 +2,7 @@
  * Gallery - windowed grid/masonry that only mounts viewport-near images.
  */
 class Gallery {
-    constructor(imageService, imagePreloader, globeService) {
+    constructor(imageService, imagePreloader) {
         this.imageService = imageService;
         this.galleryContainer = document.getElementById('gallery-container');
         this.loadingElement = document.getElementById('loading');
@@ -15,8 +15,6 @@ class Gallery {
         this.layoutMode = Gallery.defaultLayoutMode();
 
         this.imagePreloader = imagePreloader || new ImagePreloader();
-        this.globeService = globeService || new GlobeService();
-        this.globePreloaded = false;
 
         this.keyScrollRaf = null;
         this.keyScrollDirection = 0;
@@ -224,7 +222,6 @@ class Gallery {
             if (token !== this._loadToken) {
                 return;
             }
-            this.triggerGlobePreloading(images);
             document.dispatchEvent(new CustomEvent('galleryUpdated'));
             window.setTimeout(() => this.checkIfNeedsMoreContent(), 60);
         } catch (error) {
@@ -1563,39 +1560,6 @@ class Gallery {
 
     releaseKeyScroll() {
         this.keyScrollDirection = 0;
-    }
-
-    // ── globe preloading ──
-
-    triggerGlobePreloading(images) {
-        if (this.globePreloaded || !images || images.length === 0) return;
-        this.globePreloaded = true;
-
-        const start = async () => {
-            try {
-                window.threeLoader?.prefetchEarthImage();
-                const container = document.getElementById('globe-preload-container');
-                if (!container) return;
-                const first = images[0];
-                await this.globeService.preloadGlobe(container, {
-                    latitude: first.latitude,
-                    longitude: first.longitude,
-                    country: first.country,
-                    location: first.location
-                });
-            } catch (error) {
-                console.error('Gallery: Failed to preload globe:', error);
-                this.globePreloaded = false;
-            }
-        };
-
-        // Idle beats a fixed 300ms timer: first-viewport thumbnails and hover
-        // prefetch should win the network before the modal globe texture.
-        if (typeof window.requestIdleCallback === 'function') {
-            window.requestIdleCallback(start, { timeout: 4000 });
-        } else {
-            setTimeout(start, 1200);
-        }
     }
 }
 

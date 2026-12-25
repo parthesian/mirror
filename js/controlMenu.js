@@ -7,7 +7,7 @@
  * the bottom edge and 90° runs up the right edge.
  *
  *   hub  → open/close
- *   ring A → sections (globe, filter, layout, order, exposure)
+ *   ring A → sections (filter, layout, order, exposure)
  *   ring B → that section's options
  *   ring C → leaf values, rotatable when the list is longer than the arc
  */
@@ -30,7 +30,6 @@ const LEAF_TOP = 76;
 const LEAF_BOTTOM = 14;
 
 const SECTIONS = [
-    { id: 'globe', label: 'GLOBE' },
     { id: 'filter', label: 'FILTER' },
     { id: 'layout', label: 'LAYOUT' },
     { id: 'order', label: 'ORDER' },
@@ -273,7 +272,6 @@ class ControlMenu {
         const alreadyDocked = this.root.classList.contains('is-docked');
         this.root.classList.add('is-docked');
 
-        this.globeExplorer?.prefetch?.();
         this.after(instant || alreadyDocked ? 0 : this.slideMs, () => {
             this.root.classList.remove('collapsed');
             this.render();
@@ -307,12 +305,6 @@ class ControlMenu {
     }
 
     async selectSection(id) {
-        if (id === 'globe') {
-            this.close({ user: true });
-            await this.globeExplorer?.open?.();
-            return;
-        }
-
         this.section = this.section === id ? null : id;
         this.root.dataset.section = this.section || '';
         this.leafOffset = 0;
@@ -372,7 +364,7 @@ class ControlMenu {
         return luminance > 0.58 ? '#1a1a1a' : '#f4f4f4';
     }
 
-    node({ label, sub, size, radius, angle, active, open, title, onClick, onHover, swatch, colorFill }) {
+    node({ label, sub, size, radius, angle, active, open, title, onClick, swatch, colorFill }) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'cm-node';
@@ -423,10 +415,6 @@ class ControlMenu {
             this.lockDismiss(900);
             onClick();
         });
-        if (onHover) {
-            btn.addEventListener('pointerenter', () => onHover());
-            btn.addEventListener('focus', () => onHover());
-        }
 
         return btn;
     }
@@ -461,15 +449,10 @@ class ControlMenu {
                 // selection. Order shows chrono vs shuffle in its label.
                 active: section.id === 'filter' && filterOn,
                 open: this.section === section.id,
-                title: section.id === 'globe'
-                    ? 'Open the globe explorer'
-                    : section.id === 'order'
-                        ? `${label} order`
-                        : `${section.label} options`,
-                onClick: () => this.selectSection(section.id),
-                onHover: section.id === 'globe'
-                    ? () => this.globeExplorer?.prefetch?.()
-                    : undefined
+                title: section.id === 'order'
+                    ? `${label} order`
+                    : `${section.label} options`,
+                onClick: () => this.selectSection(section.id)
             });
             node.dataset.section = section.id;
             node.setAttribute('role', 'tab');

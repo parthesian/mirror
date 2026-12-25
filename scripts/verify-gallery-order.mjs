@@ -353,19 +353,9 @@ assert(swipe({ dx: -90, dy: 70 }) === null, 'a diagonal drag is not read as a sw
 assert(swipe({ dx: 10, dy: 120, atTop: true }) === 'dismiss', 'pulling down at the top dismisses');
 assert(swipe({ dx: 10, dy: 120, atTop: true, zoomed: true }) === null, 'pulling down while zoomed pans instead of dismissing');
 assert(swipe({ dx: 10, dy: 120, atTop: true, multiTouch: true }) === null, 'a pinch that drifts down does not dismiss');
-assert(swipe({ dx: 5, dy: 120, atTop: true, onImage: false, onGlobe: true }) === null, 'the globe keeps its own drag');
 assert(Modal.isPageZoomed({ visualViewport: { scale: 1.6 } }) === true, 'pinch-zoom is detected from the visual viewport');
 assert(Modal.isPageZoomed({ visualViewport: { scale: 1 } }) === false, 'an unzoomed page allows swipes');
 assert(Modal.isPageZoomed({}) === false, 'browsers without visualViewport keep swipes working');
-
-const portraitGlobe = (metaHeight) =>
-    Modal.computePortraitGlobeLayout({ metaHeight, titleGap: 22, viewportWidth: 390 });
-const g2 = portraitGlobe(41);
-const g3 = portraitGlobe(67);
-const g4 = portraitGlobe(92);
-assert(g2.size < g3.size && g3.size < g4.size, 'portrait globe size scales monotonically with metadata height');
-assert(g2.marginBlock <= 0 && Math.abs(g2.marginBlock) <= 16, 'portrait globe overhang stays clear of the title');
-assert(portraitGlobe(0).size === g2.size && portraitGlobe(0).marginBlock === 0, 'empty metadata keeps minimum globe size without pull');
 
 const gallerySrc = fs.readFileSync(path.join(repoRoot, 'js/gallery.js'), 'utf8');
 assert(gallerySrc.includes('beginSurfaceLock'), 'filter reloads lock the current gallery height');
@@ -381,9 +371,9 @@ for (const icon of ['x', 'rotate-cw', 'chevron-left', 'chevron-right', 'triangle
     assert(iconSprite.includes(`<symbol id="${icon}"`), `icon sprite defines the ${icon} glyph`);
 }
 assert(!indexHtml.includes('data-modal-facts'), 'photo modal uses the stacked layout without a toggle');
-for (const earth of ['public/earth_atmos_512.webp', 'public/earth_atmos_2048.webp']) {
-    assert(fs.existsSync(path.join(repoRoot, earth)), `earth texture ${earth} exists`);
-}
+assert(!indexHtml.includes('importmap'), 'public gallery does not import Three.js');
+assert(!indexHtml.includes('globe-explorer-toolbar'), 'globe view omits the toolbar buttons');
+assert(fs.existsSync(path.join(repoRoot, 'public/earth_atmos_2048.webp')), 'the earth texture exists');
 const adminHtml = fs.readFileSync(path.join(repoRoot, 'admin/index.html'), 'utf8');
 for (const [page, html] of [['public', indexHtml], ['admin', adminHtml]]) {
     const popup = html.indexOf('popup.css');

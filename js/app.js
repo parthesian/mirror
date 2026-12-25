@@ -41,15 +41,14 @@ class PhotoGalleryApp {
             // Initialize services
             this.imageService = new ImageService();
             this.imagePreloader = new ImagePreloader();
-            this.globeService = new GlobeService();
-            
+
             // Initialize UI components
-            this.gallery = new Gallery(this.imageService, this.imagePreloader, this.globeService);
-            this.modal = new Modal(this.imageService, this.imagePreloader, this.globeService);
+            this.gallery = new Gallery(this.imageService, this.imagePreloader);
+            this.modal = new FrameModal(this.imageService, this.imagePreloader);
             this.timeline = new Timeline(this.imageService, this.gallery);
             this.viewMode = new ViewMode(this.imageService, this.gallery, this.timeline);
             this.filmEffects = new FilmEffects();
-            this.globeExplorer = new GlobeExplorer(this.imageService);
+            this.globeExplorer = new GlobeHorizon(this.imageService, this.modal);
             this.controlMenu = new ControlMenu({
                 gallery: this.gallery,
                 viewMode: this.viewMode,

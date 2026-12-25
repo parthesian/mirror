@@ -36,7 +36,6 @@
     --pop-icon-stroke: 1.25;
     --pop-control: 40px;
 
-    --pop-globe-size: 168px;
     --pop-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -44,11 +43,6 @@
    Exposure -1 keeps the warm dark-brown surface; exposures 0 and 1 reuse
    the site's gray and white modal surfaces and ink tokens. */
 .pop-surface {
-    --pop-rim: 255, 255, 255;
-    --pop-halo: 255, 255, 255;
-    --pop-halo-scale: 1;
-    --pop-night: 0.62;
-    --pop-globe-filter: grayscale(1) contrast(1.08) brightness(0.95);
     --pop-grain-opacity: 0;
     background: var(--bg);
     color: var(--ink);
@@ -59,20 +53,9 @@ body.exposure--1 .pop-surface {
     --pop-ink-dim: rgba(244, 236, 226, 0.76);
     --pop-ink-soft: rgba(244, 236, 226, 0.5);
     --pop-danger: #e7957a;
-    --pop-rim: 255, 232, 204;
-    --pop-halo: 255, 214, 170;
-    --pop-night: 0.88;
-    --pop-globe-filter: grayscale(1) contrast(1.16) brightness(0.74);
     --pop-grain-opacity: 0.18;
     background: #1d140f radial-gradient(130% 75% at 50% 0%, #36261c 0%, #22170f 50%, #140e0a 100%);
     color: var(--pop-ink);
-}
-
-body.exposure-1 .pop-surface {
-    --pop-halo: 0, 0, 0;
-    --pop-halo-scale: 0.22;
-    --pop-night: 0.54;
-    --pop-globe-filter: grayscale(1) contrast(1.1) brightness(0.98);
 }
 
 .pop-surface::after {
@@ -209,105 +192,15 @@ body.exposure-1 .pop-surface {
         border-color var(--dur-fast) var(--ease);
 }
 
-.pop-icon-btn:hover {
-    color: var(--pop-ink);
-    border-color: var(--pop-ink);
+@media (hover: hover) {
+    .pop-icon-btn:hover {
+        color: var(--pop-ink);
+        border-color: var(--pop-ink);
+    }
 }
 
 .pop-btn:focus-visible,
 .pop-icon-btn:focus-visible {
     outline: 1px solid currentColor;
     outline-offset: 3px;
-}
-
-/* --- Mini globe ---
-   Lit from the upper right. The frame paints the atmosphere halo behind the
-   planet and the thin limb on top of it; the globe element holds the WebGL
-   canvas plus night-side shading and grain. GlobeService clears the globe's
-   children, so the overlays live on pseudo-elements. */
-.pop-globe {
-    --pop-globe-lit: conic-gradient(from 45deg, #000, rgba(0, 0, 0, 0.55) 60deg, transparent 140deg, transparent 220deg, rgba(0, 0, 0, 0.55) 300deg, #000);
-    position: relative;
-    isolation: isolate;
-    flex: 0 0 auto;
-    width: var(--pop-globe-size);
-    height: var(--pop-globe-size);
-    border-radius: 50%;
-}
-
-.pop-globe:has(> .hidden) {
-    display: none;
-}
-
-.pop-globe::before,
-.pop-globe::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-/* 144% box: the planet's edge sits at 69.4% of the gradient radius. */
-.pop-globe::before {
-    inset: -22%;
-    background: radial-gradient(
-        circle closest-side,
-        transparent 67.5%,
-        rgba(var(--pop-halo), calc(0.62 * var(--pop-halo-scale, 1))) 69.4%,
-        rgba(var(--pop-halo), calc(0.3 * var(--pop-halo-scale, 1))) 73%,
-        rgba(var(--pop-halo), calc(0.12 * var(--pop-halo-scale, 1))) 81%,
-        rgba(var(--pop-halo), calc(0.035 * var(--pop-halo-scale, 1))) 91%,
-        transparent 100%
-    );
-    -webkit-mask-image: var(--pop-globe-lit);
-    mask-image: var(--pop-globe-lit);
-}
-
-.pop-globe::after {
-    inset: -1px;
-    z-index: 3;
-    background: radial-gradient(
-        circle closest-side,
-        transparent 85%,
-        rgba(var(--pop-rim), 0.12) 92%,
-        rgba(var(--pop-rim), 0.5) 96.5%,
-        rgba(var(--pop-rim), 0.95) 98.8%,
-        transparent 100%
-    );
-    -webkit-mask-image: var(--pop-globe-lit);
-    mask-image: var(--pop-globe-lit);
-}
-
-.pop-globe > .globe-container {
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-}
-
-.pop-globe > .globe-container canvas {
-    filter: var(--pop-globe-filter);
-}
-
-.pop-globe > .globe-container::before,
-.pop-globe > .globe-container::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-.pop-globe > .globe-container::before {
-    z-index: 1;
-    background:
-        radial-gradient(circle at 74% 24%, rgba(var(--pop-rim), 0.16), transparent 42%),
-        radial-gradient(circle at 70% 28%, transparent 34%, rgba(6, 4, 3, calc(var(--pop-night) / 2)) 68%, rgba(6, 4, 3, var(--pop-night)) 100%);
-}
-
-.pop-globe > .globe-container::after {
-    z-index: 2;
-    opacity: 0.14;
-    mix-blend-mode: overlay;
-    background-image: var(--pop-grain);
-    background-size: 90px;
 }
