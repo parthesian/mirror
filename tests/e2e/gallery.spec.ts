@@ -186,11 +186,6 @@ test('a tap does not leave the mobile click box', async ({ page }) => {
 
     await page.locator('.gallery-item').first().click();
     await expect(page.locator('#modal.active')).toBeVisible();
-    const afterOpen = (await page.evaluate(
-        `getComputedStyle(document.getElementById('modal-globe')).webkitTapHighlightColor`,
-    )) as string;
-    expect(afterOpen).toBe('rgba(0, 0, 0, 0)');
-
     await page.keyboard.press('Escape');
     await page.locator('#cm-hub').click();
     await expect(page.locator('#cm-hub')).toHaveAttribute('aria-expanded', 'true');
@@ -341,12 +336,14 @@ test('photo metadata appears in one piece, even while switching photos', async (
     expect(await page.evaluate('window.revealedDetails.at(-1).id')).toBe(first);
 });
 
-test('a failed metadata lookup shows the date without the last photo globe', async ({ page }) => {
+test('a failed metadata lookup shows the date and nothing from the last photo', async ({
+    page,
+}) => {
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
     const cached = (await page.evaluate('window.app.imageService.images[0].id')) as string;
     await page.evaluate(`window.modal.open(${JSON.stringify(cached)})`);
-    await expect(page.locator('#modal-globe canvas')).toBeVisible();
+    await expect(page.locator('#modal-location')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#modal.active')).toHaveCount(0);
 
@@ -361,7 +358,7 @@ test('a failed metadata lookup shows the date without the last photo globe', asy
     await expect(page.locator('#modal .modal-details')).not.toHaveClass(/is-pending/);
     await expect(page.locator('#modal-timestamp')).not.toBeEmpty();
     await expect(page.locator('#modal-location')).toBeHidden();
-    await expect(page.locator('#modal-globe')).toBeHidden();
+    expect(await page.evaluate('window.app.globeExplorer.place')).toBe(null);
 });
 
 test('the viewer shows film only for photos that have one', async ({ page }) => {
@@ -404,4 +401,12 @@ test('the viewer shows the place, not the stored caption', async ({ page }) => {
     await expect(page.locator('#modal-location')).toHaveClass(/modal-place/);
     await expect(page.locator('#modal-location')).toContainText(photo.location);
     await expect(page.locator('#modal-image')).toHaveAttribute('alt', photo.description);
+});
+
+test('the control menu has no globe entry', async ({ page }) => {
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+    await page.locator('#cm-hub').click();
+    await expect(page.locator('#cm-sectors .cm-node').first()).toBeVisible();
+    await expect(page.locator('#cm-sectors .cm-node', { hasText: 'GLOBE' })).toHaveCount(0);
 });

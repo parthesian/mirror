@@ -16,6 +16,7 @@ interface PageMap {
 interface PageGlobe {
     map: PageMap;
     spinning: boolean;
+    turn: object | null;
     setSpin(enabled: boolean): void;
     focus(lng: number, lat: number): void;
     markerHits(x: number, y: number, radius: number): { keys: string[] }[];
@@ -27,21 +28,18 @@ interface PageWindow {
             open(focus?: { latitude: number; longitude: number } | null): Promise<void>;
             close(): Promise<void>;
             isOpen: boolean;
+            stage: number;
+            p: number;
+            context: string;
+            place: { lat: number; lng: number; label: string } | null;
             hasPlaceFilterData: boolean;
             globeMap: PageGlobe;
             locationGroupByKey: Map<string, { sample: { latitude: unknown; longitude: unknown } }>;
             sceneContainer: { getBoundingClientRect(): Rect };
         };
         imageService: { getImageById(id: string): { latitude: unknown; longitude: unknown } };
-        globeService: {
-            instances: Map<
-                unknown,
-                { geometry: { parameters: { widthSegments: number; heightSegments: number } } }
-            >;
-        };
     };
     modal: { currentImageId: string };
-    threeLoader: { sphereSegments(): number };
     GlobeMap: {
         fitDistance(width: number, height: number): number;
         zoomForDistance(distance: number, height: number, lat: number): number;
@@ -142,26 +140,6 @@ test('focusing a photo centres it at any latitude, at the fit zoom, and stops th
     expect(
         await page.evaluate(() => window.app.globeExplorer.globeMap.map.getCenter().lat),
     ).toBeCloseTo(-10, 3);
-});
-
-test('clicking the photo globe opens the explorer on that photo', async ({ page }) => {
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
-    const modalGlobe = page.locator('#modal-globe');
-    await expect(modalGlobe).toBeVisible();
-    await expect(modalGlobe.locator('canvas')).toBeVisible();
-    const photo = await page.evaluate(() => {
-        const image = window.app.imageService.getImageById(window.modal.currentImageId);
-        return { lat: Number(image.latitude), lng: Number(image.longitude) };
-    });
-    await modalGlobe.click();
-    await page.waitForFunction(
-        () => window.app.globeExplorer.isOpen && Boolean(window.app.globeExplorer.globeMap),
-    );
-
-    const center = await page.evaluate(() => window.app.globeExplorer.globeMap.map.getCenter());
-    expect(center.lat).toBeCloseTo(photo.lat, 3);
-    expect(center.lng).toBeCloseTo(photo.lng, 3);
 });
 
 test('a drag turns the globe north-up and stops the idle spin', async ({ page }) => {
@@ -316,41 +294,104 @@ test('save-data keeps the explorer on the photo and country lines', async ({ pag
     expect(urls.filter((url) => TILE_HOSTS.test(url))).toEqual([]);
 });
 
-test('phone photo view shows the location globe', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
+interface TouchTo {
+    from: [number, number];
+    to: [number, number];
+}
 
-    const globe = page.locator('#modal-globe');
-    await expect(globe).toBeVisible();
-    await expect(globe.locator('canvas')).toBeVisible();
+/** One finger, moved in steps, through the browser's own touch input. */
+async function swipe(page: Page, { from, to }: TouchTo) {
+    const session = await page.context().newCDPSession(page);
+    const at = (t: number) => [
+        { x: from[0] + (to[0] - from[0]) * t, y: from[1] + (to[1] - from[1]) * t, id: 1 },
+    ];
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 10; step += 1) {
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: at(step / 10),
+        });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
 
-    const sized = await globe.evaluate((node) => {
-        const box = node.getBoundingClientRect();
-        return { width: box.width, height: box.height, hidden: node.classList.contains('hidden') };
+async function expectStage(page: Page, stage: number) {
+    await page.waitForFunction((wanted) => {
+        const globe = window.app.globeExplorer;
+        return globe.stage === wanted && globe.p === wanted && !globe.globeMap?.turn;
+    }, stage);
+}
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?mock=1');
+        await expect(page.locator('.gallery-item').first()).toBeVisible();
     });
-    expect(sized.hidden).toBe(false);
-    expect(sized.width).toBeGreaterThan(40);
-    expect(sized.height).toBeGreaterThan(40);
-});
 
-test('the photo modal globe stays on Three.js and never loads MapLibre', async ({ page }) => {
-    const urls = trackRequests(page);
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
-    const globe = page.locator('#modal-globe');
-    await expect(globe.locator('canvas')).toBeVisible();
-    await page.waitForTimeout(500);
+    test('swiping the gallery sideways brings the globe in, and a tap fills the screen', async ({
+        page,
+    }) => {
+        await swipe(page, { from: [330, 420], to: [170, 424] });
+        await expectStage(page, 1);
+        expect(await page.evaluate(() => window.app.globeExplorer.isOpen)).toBe(false);
+        await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
 
-    const segments = await page.evaluate(() => {
-        const inst = window.app.globeService.instances.get(document.getElementById('modal-globe'));
-        return {
-            width: inst?.geometry.parameters.widthSegments,
-            height: inst?.geometry.parameters.heightSegments,
-            expected: window.threeLoader.sphereSegments(),
-        };
+        await page.touchscreen.tap(340, 420);
+        await expectStage(page, 2);
+        await expect(page.locator('#globe-explorer')).toHaveClass(/active/);
+
+        await swipe(page, { from: [60, 90], to: [340, 90] });
+        await expect
+            .poll(() => page.evaluate(() => window.app.globeExplorer.stage))
+            .toBeLessThan(2);
+        await expect(page.locator('#globe-explorer')).toBeHidden();
     });
-    expect(segments.width).toBe(segments.expected);
-    expect(segments.height).toBe(segments.expected);
-    expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+
+    test('scrolling the gallery leaves the globe away', async ({ page }) => {
+        await swipe(page, { from: [200, 600], to: [204, 300] });
+        await expect(page.locator('.globe-stage')).not.toHaveClass(/is-tucked/);
+        await expectStage(page, 0);
+    });
+
+    test('in the viewer the globe rises to the photo place and follows the next photo', async ({
+        page,
+    }) => {
+        await page.locator('.gallery-item').first().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await swipe(page, { from: [195, 560], to: [195, 380] });
+        await expectStage(page, 1);
+
+        const reading = () =>
+            page.evaluate(() => {
+                const globe = window.app.globeExplorer;
+                const image = window.app.imageService.getImageById(window.modal.currentImageId);
+                return {
+                    id: window.modal.currentImageId,
+                    place: globe.place,
+                    photo: { lat: Number(image.latitude), lng: Number(image.longitude) },
+                };
+            });
+        const first = await reading();
+        expect(first.place).toMatchObject(first.photo);
+
+        await swipe(page, { from: [300, 250], to: [90, 250] });
+        await expect.poll(async () => (await reading()).id).not.toBe(first.id);
+        const second = await reading();
+        expect(second.place).toMatchObject(second.photo);
+        await expectStage(page, 1);
+
+        await page.touchscreen.tap(195, 780);
+        await expectStage(page, 2);
+        const center = await page.evaluate(() => window.app.globeExplorer.globeMap.map.getCenter());
+        expect(center.lat).toBeCloseTo(second.photo.lat, 2);
+        expect(center.lng).toBeCloseTo(second.photo.lng, 2);
+
+        await page.locator('#globe-explorer-close').tap();
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+        expect((await reading()).id).toBe(second.id);
+    });
 });
