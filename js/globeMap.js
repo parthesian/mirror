@@ -140,12 +140,12 @@
                 soften: root.GlobeStyle.soften,
                 base: [0.2, 0.2, 0.2]
             });
-            this.routes = root.GlobeRouteLayer.create('routes');
+            this.pulses = root.GlobePulseLayer.create('pulses');
             this.markers = root.GlobeMarkerLayer.create('markers');
             this.ready = new Promise((resolve) => {
                 this.map.once('load', () => {
                     this.map.addLayer(this.earth, this.map.getStyle().layers[0]?.id);
-                    this.map.addLayer(this.routes);
+                    this.map.addLayer(this.pulses);
                     this.map.addLayer(this.markers);
                     resolve();
                 });
@@ -230,16 +230,12 @@
             this.markers.setPlaces(places);
         }
 
-        setRoutes(segments) {
-            this.routes.setArcs(segments);
-        }
-
         setMarkerHover(keys) {
             this.markers.setHover(keys);
         }
 
         pulse({ lng, lat }) {
-            this.routes.pulse(lng, lat);
+            this.pulses.pulse(lng, lat);
         }
 
         markerHits(x, y, radius) {

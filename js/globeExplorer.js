@@ -1,7 +1,7 @@
 /**
- * GlobeExplorer - the full-screen globe of photo places, routes and
- * country filters. GlobeMap draws it; this class owns the data, the pick
- * dialogs and the filter menu.
+ * GlobeExplorer - the full-screen globe of photo places and country filters.
+ * GlobeMap draws it; this class owns the data, the pick dialogs and the filter
+ * menu.
  */
 class GlobeExplorer {
     constructor(imageService) {
@@ -326,7 +326,6 @@ class GlobeExplorer {
             onHover: (point) => this._onGlobeHover(point)
         });
         globe.setPlaces(this._places());
-        globe.setRoutes(window.globeRoutes.arcSegments(this.locations, (loc) => this._locationKeyFor(loc)));
         this.globeMap = globe;
         return globe;
     }

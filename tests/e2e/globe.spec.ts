@@ -17,6 +17,7 @@ interface PageMap {
     getPitch(): number;
     jumpTo(options: { center?: [number, number]; zoom?: number }): void;
     getStyle(): { sources: Record<string, unknown> };
+    getLayer(id: string): unknown;
     getContainer(): { getBoundingClientRect(): Rect };
     project(lngLat: [number, number]): Point;
 }
@@ -190,6 +191,16 @@ test('the far view loads the photo and the countries file, and no tiles', async 
     expect(statuses.get('/vendor/maplibre-gl-5.24.1/maplibre-gl.js')).toBe(200);
     expect(urls.filter((url) => TILE_HOSTS.test(url))).toEqual([]);
     expect(await page.evaluate(() => window.app.globeExplorer.globeMap.spinning)).toBe(true);
+    expect(
+        await page.evaluate(() => {
+            const { map } = window.app.globeExplorer.globeMap;
+            return {
+                routes: Boolean(map.getLayer('routes')),
+                pulses: Boolean(map.getLayer('pulses')),
+                markers: Boolean(map.getLayer('markers')),
+            };
+        }),
+    ).toEqual({ routes: false, pulses: true, markers: true });
 });
 
 test('focusing a photo centres it at any latitude, at the fit zoom, and stops the spin', async ({

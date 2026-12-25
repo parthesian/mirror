@@ -1,9 +1,9 @@
 /**
  * Shared location identity, country aliases, and trip grouping.
  *
- * Reason: globe dots, travel routes, filter menus, and the modal focus path
- * all need the same place keys. Keeping them in one module prevents a hover
- * highlight from resolving a different place than a click or an arc edge.
+ * Reason: globe dots, filter menus, and the modal focus path all need the
+ * same place keys. Keeping them in one module prevents a hover highlight from
+ * resolving a different place than a click.
  */
 const LocationModel = {
     normalizePart(value) {

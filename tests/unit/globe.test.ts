@@ -46,11 +46,8 @@ interface GlobeWindow {
         retarget(previous: Moves | null, level: Level, t: number): Moves;
         drawnAt(mark: Mark, t: number): MarkState;
     };
-    GlobeRouteLayer: {
+    GlobePulseLayer: {
         pulseFrame(elapsed: number, scale: number): { angle: number; opacity: number }[] | null;
-    };
-    globeRoutes: {
-        arcSegments(locations: object[], key: (loc: { location: string }) => string): Float32Array;
     };
     countryBoundaries: {
         ensureLoaded(): Promise<unknown>;
@@ -81,10 +78,9 @@ function loadGlobe(): GlobeWindow {
         'spring.js',
         'locationModel.js',
         'globeGl.js',
-        'globeRoutes.js',
         'countryBoundaries.js',
         'globeStyle.js',
-        'globeRouteLayer.js',
+        'globePulseLayer.js',
         'globeMarkerLayer.js',
         'globeMap.js',
     ]) {
@@ -247,7 +243,7 @@ describe('globe markers and pulses', () => {
         expect(Math.max(...steps)).toBeLessThan(0.08);
     });
 
-    it('never lifts anything to the camera and leaves far-view arcs alone', () => {
+    it('never lifts anything to the camera and leaves far-view overlays alone', () => {
         expect(GlobeGl.liftHeight(0.3025, 1, 1.6)).toBe(0.3025);
         for (const altitude of [0.0008, 0.005, 0.02, 0.05, 0.2, 0.5, 1.6]) {
             const lift = GlobeGl.surfaceLift(altitude);
@@ -327,53 +323,11 @@ describe('globe markers and pulses', () => {
     });
 
     it('runs the click pulse for three staggered rings, then stops', () => {
-        expect(globe.GlobeRouteLayer.pulseFrame(0, 1)).toEqual([]);
-        const mid = globe.GlobeRouteLayer.pulseFrame(300, 1) ?? [];
+        expect(globe.GlobePulseLayer.pulseFrame(0, 1)).toEqual([]);
+        const mid = globe.GlobePulseLayer.pulseFrame(300, 1) ?? [];
         expect(mid.length).toBe(3);
         expect(mid[0]?.angle).toBeGreaterThan(mid[2]?.angle ?? 0);
-        expect(globe.GlobeRouteLayer.pulseFrame(2000, 1)).toBeNull();
-    });
-});
-
-describe('globe routes', () => {
-    const stop = (location: string, latitude: number, longitude: number) => ({
-        location,
-        latitude,
-        longitude,
-    });
-
-    it('draws each undirected route once and skips repeats and hops under a degree', () => {
-        const key = (loc: { location: string }) => loc.location;
-        const one = globe.globeRoutes.arcSegments(
-            [stop('rome', 41.9, 12.5), stop('paris', 48.86, 2.35)],
-            key,
-        );
-        const repeated = globe.globeRoutes.arcSegments(
-            [
-                stop('rome', 41.9, 12.5),
-                stop('rome', 41.9, 12.5),
-                stop('paris', 48.86, 2.35),
-                stop('rome', 41.9, 12.5),
-                stop('ostia', 41.73, 12.29),
-                stop('bad', Number.NaN, 0),
-            ],
-            key,
-        );
-        expect(one.length).toBeGreaterThan(0);
-        expect(one.length % 6).toBe(0);
-        expect(repeated).toEqual(one);
-    });
-
-    it('keeps every route point above the ground', () => {
-        const segments = globe.globeRoutes.arcSegments(
-            [stop('nyc', 40.7, -74), stop('tokyo', 35.7, 139.7)],
-            (loc) => loc.location,
-        );
-        for (let i = 0; i < segments.length; i += 3) {
-            expect(
-                Math.hypot(segments[i] ?? 0, segments[i + 1] ?? 0, segments[i + 2] ?? 0),
-            ).toBeGreaterThan(1.0024);
-        }
+        expect(globe.GlobePulseLayer.pulseFrame(2000, 1)).toBeNull();
     });
 });
 
