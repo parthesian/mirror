@@ -37,7 +37,8 @@
      * little brighter; the remap is linear and cannot bend only the top.
      */
     const IMAGERY_TONE = { min: 0.055, max: 0.8 };
-    const GLYPHS = 'https://tiles.versatiles.org/assets/glyphs/{fontstack}/{range}.pbf';
+    /** MapLibre draws labels from page fonts when the style omits a glyph URL. */
+    const MAP_FONT = ['Jost'];
 
     /** The old ink levels: world, regional and local, now by zoom. */
     const ALPHA = {
@@ -112,7 +113,7 @@
             filter: ['in', ['get', 'kind'], ['literal', kinds]],
             layout: {
                 'text-field': label,
-                'text-font': ['roboto_regular'],
+                'text-font': MAP_FONT,
                 'text-size': zoomRamp([[minzoom, size[0]], [minzoom + 4, size[1]]]),
                 'text-max-width': 8,
                 'symbol-sort-key': ['-', 0, ['coalesce', ['get', 'population'], 0]]
@@ -239,7 +240,7 @@
                 filter: ['>=', ['coalesce', ['get', 'way_area'], 0], 1e6],
                 layout: {
                     'text-field': label,
-                    'text-font': ['roboto_light_italic'],
+                    'text-font': MAP_FONT,
                     'text-size': 11,
                     'text-max-width': 7
                 },
@@ -255,7 +256,7 @@
                 filter: ['==', ['get', 'admin_level'], 4],
                 layout: {
                     'text-field': label,
-                    'text-font': ['roboto_light'],
+                    'text-font': MAP_FONT,
                     'text-transform': 'uppercase',
                     'text-letter-spacing': 0.18,
                     'text-size': 10,
@@ -278,7 +279,7 @@
                 filter: ['==', ['get', 'admin_level'], 2],
                 layout: {
                     'text-field': label,
-                    'text-font': ['roboto_light'],
+                    'text-font': MAP_FONT,
                     'text-transform': 'uppercase',
                     'text-letter-spacing': 0.28,
                     'text-size': zoomRamp([[3.5, 10], [7, 13]]),
@@ -345,7 +346,6 @@
             version: 8,
             projection: { type: 'vertical-perspective' },
             sky: { 'atmosphere-blend': 0 },
-            glyphs: GLYPHS,
             sources,
             layers: [
                 ...basemap.under,

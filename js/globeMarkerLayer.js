@@ -28,6 +28,8 @@
     /** Levels are quarter steps of -log2(altitude), from 8 radii down to street level. */
     const LEVEL = { step: 0.25, hysteresis: 0.08, min: -12, max: 44 };
     const TRANSITION_MS = 260;
+    /** The open photo's own mark, relative to the others. */
+    const FOCUS_SCALE = 1.7;
     const FLOATS_PER_VERTEX = 8;
 
     const VERTEX = `
@@ -386,6 +388,8 @@ void main() {
             texture: null,
             levels: null,
             hover: new Set(),
+            focus: null,
+            hush: 1,
             shown: { level: null, startedAt: -Infinity, marks: [], markOf: new Int32Array(0) },
             marks: [],
             vertices: new Float32Array(0)
@@ -421,6 +425,21 @@ void main() {
             },
             setHover(keys) {
                 state.hover = new Set(keys);
+                state.map?.triggerRepaint();
+            },
+            /**
+             * Draw one larger mark at a photo's exact coordinates, in place of
+             * any mark it would cover. Null removes it.
+             * @param {{ lng: number, lat: number, key: string } | null} photo
+             */
+            setFocus(photo) {
+                state.focus = photo ? { key: photo.key, dir: root.GlobeGl.sphere(photo.lng, photo.lat) } : null;
+                state.map?.triggerRepaint();
+            },
+            /** Opacity of every mark except the focused one. */
+            setHush(opacity) {
+                if (opacity === state.hush) return;
+                state.hush = opacity;
                 state.map?.triggerRepaint();
             },
             /** The level on screen and its clusters' place keys. */
@@ -468,29 +487,43 @@ void main() {
                 state.map = null;
             },
             prerender(_gl, args) {
-                if (!state.levels?.placeCount) return;
+                if (!state.levels?.placeCount && !state.focus) return;
                 const matrix = args.modelViewProjectionMatrix;
                 const cam = root.GlobeGl.camera(matrix);
                 const canvas = state.map.getCanvas();
-                const now = performance.now();
-                show(levelFor(cam.altitude, state.shown.level), now);
-                const t = progress(state.shown.startedAt, now);
-                if (t < 1) state.map.triggerRepaint();
+                let t = 1;
+                if (state.levels?.placeCount) {
+                    const now = performance.now();
+                    show(levelFor(cam.altitude, state.shown.level), now);
+                    t = progress(state.shown.startedAt, now);
+                    if (t < 1) state.map.triggerRepaint();
+                }
 
                 const radius = 1 + root.GlobeGl.liftHeight(HEIGHT, root.GlobeGl.surfaceLift(cam.altitude), cam.altitude);
                 const half = markerSize(cam.altitude) / 2;
-                const vertices = new Float32Array(state.shown.marks.length * 6 * FLOATS_PER_VERTEX);
+                const { focus } = state;
+                const covered = (mark, dir) => Boolean(focus) && (
+                    (mark.keys.length === 1 && mark.keys[0] === focus.key)
+                    || Math.hypot(...dir.map((v, axis) => v - focus.dir[axis])) < half * (FOCUS_SCALE + 1) * OVERLAP
+                );
+                const vertices = new Float32Array((state.shown.marks.length + 1) * 6 * FLOATS_PER_VERTEX);
                 const marks = [];
                 let offset = 0;
                 for (const mark of state.shown.marks) {
                     const { dir, kind, alpha } = drawnAt(mark, t);
-                    if (alpha <= 0) continue;
+                    if (alpha <= 0 || covered(mark, dir)) continue;
                     const point = dir.map((v) => v * radius);
                     if (root.GlobeGl.occluded(cam, point)) continue;
                     const tint = mark.keys.some((key) => state.hover.has(key)) ? HOVER_TINT : 1;
-                    offset = writeQuad(vertices, offset, dir, radius, half, [tint, kind, alpha]);
+                    offset = writeQuad(vertices, offset, dir, radius, half, [tint, kind, focus ? alpha * state.hush : alpha]);
                     const screen = root.GlobeGl.screen(matrix, point, canvas.clientWidth, canvas.clientHeight);
                     if (screen && alpha >= 0.5) marks.push({ keys: mark.keys, screen });
+                }
+                const focusPoint = focus?.dir.map((v) => v * radius);
+                if (focus && !root.GlobeGl.occluded(cam, focusPoint)) {
+                    offset = writeQuad(vertices, offset, focus.dir, radius, half * FOCUS_SCALE, [1, 0, 1]);
+                    const screen = root.GlobeGl.screen(matrix, focusPoint, canvas.clientWidth, canvas.clientHeight);
+                    if (screen && focus.key) marks.push({ keys: [focus.key], screen });
                 }
                 state.vertices = vertices.subarray(0, offset);
                 state.marks = marks;

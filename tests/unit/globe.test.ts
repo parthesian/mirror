@@ -11,8 +11,15 @@ type Level = { clusters: { keys: string[] }[]; of: Int32Array; keys: string[] };
 type MarkState = { dir: Vec3; kind: number; alpha: number };
 type Mark = { keys: string[]; start: MarkState; end: MarkState };
 type Moves = { marks: Mark[]; markOf: Int32Array };
-type StyleLayer = { id: string; type: string; source?: string; minzoom?: number };
+type StyleLayer = {
+    id: string;
+    type: string;
+    source?: string;
+    minzoom?: number;
+    layout?: Record<string, unknown>;
+};
 type Style = {
+    glyphs?: string;
     sources: Record<string, { type: string; tiles?: string[]; maxzoom?: number }>;
     layers: StyleLayer[];
 };
@@ -43,6 +50,14 @@ interface GlobeWindow {
         BANDS: { imagery: { in: number[] }; tiles: number };
     };
     GlobeMarkerLayer: {
+        create(id: string): {
+            setPlaces(places: Place[]): void;
+            setFocus(photo: { lng: number; lat: number; key: string } | null): void;
+            setHush(opacity: number): void;
+            onAdd(map: unknown, gl: unknown): void;
+            prerender(gl: unknown, args: { modelViewProjectionMatrix: number[] }): void;
+            hits(x: number, y: number, radius: number): { keys: string[]; distance: number }[];
+        };
         markerSize(altitude: number): number;
         clusterLevels(places: Place[]): Map<number, Level>;
         createClusterCache(places: Place[]): {
@@ -231,6 +246,16 @@ describe('globe style', () => {
     it('caps the countries GeoJSON source at maxzoom 5', () => {
         const style = globe.GlobeStyle.build({ dpr: 2, saveData: false, countries });
         expect(style.sources.countries?.maxzoom).toBe(5);
+    });
+
+    it('omits remote glyphs and renders all map symbol layers with Jost', () => {
+        const style = globe.GlobeStyle.build({ dpr: 2, saveData: false, countries });
+        expect(style.glyphs).toBeUndefined();
+        const symbols = style.layers.filter((layer) => layer.type === 'symbol');
+        expect(symbols.length).toBeGreaterThan(0);
+        for (const layer of symbols) {
+            expect(layer.layout?.['text-font'], layer.id).toEqual(['Jost']);
+        }
     });
 });
 
@@ -647,5 +672,275 @@ describe('globe horizon overlay close lifecycle', () => {
         fakeHorizon.stage = 0;
         explorerWindow.GlobeHorizon.prototype._onOverlayClosed.call(fakeHorizon);
         expect(activeCalls).toEqual([false]);
+    });
+});
+
+describe('globe photo pointer focus and stage-1 horizontal swipe label stability', () => {
+    it('draws a larger focused pointer mark and hushes non-focused marks until focus clears', () => {
+        const bufferUploads: Float32Array[] = [];
+        const fakeGl = {
+            VERTEX_SHADER: 1,
+            FRAGMENT_SHADER: 2,
+            COMPILE_STATUS: 3,
+            LINK_STATUS: 4,
+            ARRAY_BUFFER: 5,
+            DYNAMIC_DRAW: 6,
+            TEXTURE_2D: 7,
+            UNPACK_FLIP_Y_WEBGL: 8,
+            UNPACK_PREMULTIPLY_ALPHA_WEBGL: 9,
+            RGBA: 10,
+            UNSIGNED_BYTE: 11,
+            TEXTURE_MIN_FILTER: 12,
+            TEXTURE_MAG_FILTER: 13,
+            LINEAR: 14,
+            TEXTURE_WRAP_S: 15,
+            TEXTURE_WRAP_T: 16,
+            CLAMP_TO_EDGE: 17,
+            BLEND: 18,
+            ONE: 19,
+            ONE_MINUS_SRC_ALPHA: 20,
+            DEPTH_TEST: 21,
+            CULL_FACE: 22,
+            TRIANGLES: 23,
+            FLOAT: 24,
+            createProgram: () => ({}),
+            createShader: () => ({}),
+            shaderSource: () => {},
+            compileShader: () => {},
+            getShaderParameter: () => true,
+            attachShader: () => {},
+            linkProgram: () => {},
+            deleteShader: () => {},
+            getProgramParameter: () => true,
+            getAttribLocation: () => 0,
+            getUniformLocation: () => ({}),
+            createBuffer: () => ({}),
+            bindBuffer: () => {},
+            bufferData: (_target: number, data: Float32Array) => {
+                bufferUploads.push(new Float32Array(data));
+            },
+            createTexture: () => ({}),
+            bindTexture: () => {},
+            pixelStorei: () => {},
+            texImage2D: () => {},
+            texParameteri: () => {},
+            useProgram: () => {},
+            uniformMatrix4fv: () => {},
+            uniform3fv: () => {},
+            activeTexture: () => {},
+            uniform1i: () => {},
+            enable: () => {},
+            blendFunc: () => {},
+            disable: () => {},
+            enableVertexAttribArray: () => {},
+            vertexAttribPointer: () => {},
+            drawArrays: () => {},
+            disableVertexAttribArray: () => {},
+            getExtension: () => null,
+        };
+        const fakeCanvas = {
+            width: 0,
+            height: 0,
+            getContext: () => ({
+                lineCap: '',
+                strokeStyle: '',
+                fillStyle: '',
+                lineWidth: 0,
+                beginPath: () => {},
+                arc: () => {},
+                stroke: () => {},
+                fill: () => {},
+            }),
+        };
+        const prevDoc = (globalThis as { document?: unknown }).document;
+        (globalThis as { document?: unknown }).document = {
+            createElement: () => fakeCanvas,
+        };
+        try {
+            const layer = globe.GlobeMarkerLayer.create('markers') as ReturnType<
+                GlobeWindow['GlobeMarkerLayer']['create']
+            > & {
+                render(gl: unknown, args: { modelViewProjectionMatrix: number[] }): void;
+            };
+            const map = {
+                triggerRepaint: () => {},
+                getCanvas: () => ({ clientWidth: 390, clientHeight: 844 }),
+            };
+            layer.onAdd(map, fakeGl);
+            layer.setPlaces([
+                { key: 'rome', lng: 12.5, lat: 41.9, count: 1 },
+                { key: 'nuuk', lng: -51.7, lat: 64.18, count: 1 },
+            ]);
+            // Perspective-like matrix placing camera at [0, 0, 3] looking at the origin.
+            const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 2, 3];
+
+            layer.setFocus({ lng: 12.5, lat: 41.9, key: 'rome' });
+            layer.setHush(0.4);
+            layer.prerender(fakeGl, { modelViewProjectionMatrix: matrix });
+            layer.render(fakeGl, { modelViewProjectionMatrix: matrix });
+
+            const focusedVerts = bufferUploads.at(-1) as Float32Array;
+            // 2 quads * 6 vertices * 8 floats = 96 floats (nuuk hushed + rome focused, no duplicate rome)
+            expect(focusedVerts.length).toBe(2 * 6 * 8);
+            const firstQuadAlpha = focusedVerts[7];
+            const focusQuadAlpha = focusedVerts[6 * 8 + 7];
+            expect(firstQuadAlpha).toBeCloseTo(0.4, 5);
+            expect(focusQuadAlpha).toBeCloseTo(1, 5);
+
+            // Clearing focus restores full alpha on all marks
+            layer.setFocus(null);
+            layer.prerender(fakeGl, { modelViewProjectionMatrix: matrix });
+            layer.render(fakeGl, { modelViewProjectionMatrix: matrix });
+            const unfocusedVerts = bufferUploads.at(-1) as Float32Array;
+            expect(unfocusedVerts.length).toBe(2 * 6 * 8);
+            expect(unfocusedVerts[7]).toBeCloseTo(1, 5);
+            expect(unfocusedVerts[6 * 8 + 7]).toBeCloseTo(1, 5);
+        } finally {
+            (globalThis as { document?: unknown }).document = prevDoc;
+        }
+    });
+
+    it('keeps the globe place label stable on same-location swipes and transitions promptly when the label changes', () => {
+        const win = {
+            Spring: globe.Spring,
+        } as unknown as {
+            Spring: GlobeWindow['Spring'];
+            GlobeExplorer: new () => unknown;
+            GlobeHorizon: {
+                LABEL_SWAP: { duration: number; rollingDelay: number; startOpacity: number };
+                placeOf(
+                    source: { latitude?: number; longitude?: number } | null,
+                    label?: string,
+                ): { lat: number; lng: number; label: string } | null;
+                prototype: {
+                    show(image: Record<string, unknown>): void;
+                    fadeName(opacity: number): void;
+                    _animatePlaceLabel(rolling: boolean, hadLabel: boolean): void;
+                    _cancelLabelAnimation(): void;
+                    _label(): void;
+                    forgetTitle(): void;
+                    _syncFocus(): void;
+                };
+            };
+        };
+        new Function(
+            'window',
+            `${readFileSync(join(repoRoot, 'js/globeExplorer.js'), 'utf8')}\n${readFileSync(join(repoRoot, 'js/globeHorizon.js'), 'utf8')}`,
+        )(win);
+
+        const animations: Array<{
+            keyframes: Array<{ opacity?: number }>;
+            options: { duration: number; delay: number };
+        }> = [];
+        const props = new Map<string, string>();
+        const fakeHorizon = {
+            stage: 1,
+            p: 1,
+            place: { lat: 47.61, lng: -122.03, label: 'Sammamish, Washington' },
+            title: null,
+            rolling: false,
+            _nameFade: 1,
+            _labelAnimation: null,
+            globeMap: { markers: { setFocus: () => {} } },
+            imageService: { getImageById: () => null },
+            modal: {
+                currentImageId: 'p1',
+                modal: { classList: { toggle: () => {} } },
+                formatLocationWithState: (img: { location: string; state: string }) =>
+                    `${img.location}, ${img.state}`,
+                prefersReducedMotion: () => false,
+            },
+            placeLabel: {
+                textContent: 'Sammamish, Washington',
+                style: {
+                    opacity: '1',
+                    setProperty: (k: string, v: string) => props.set(k, v),
+                },
+                animate: (
+                    keyframes: Array<{ opacity?: number }>,
+                    options: { duration: number; delay: number },
+                ) => {
+                    animations.push({ keyframes, options });
+                    return { cancel: () => {}, onfinish: null, oncancel: null };
+                },
+            },
+            _paint: () => {},
+            _aim: () => Promise.resolve(),
+            _label: win.GlobeHorizon.prototype._label,
+            _syncFocus: win.GlobeHorizon.prototype._syncFocus,
+            forgetTitle: win.GlobeHorizon.prototype.forgetTitle,
+            fadeName: win.GlobeHorizon.prototype.fadeName,
+            _animatePlaceLabel: win.GlobeHorizon.prototype._animatePlaceLabel,
+            _cancelLabelAnimation: win.GlobeHorizon.prototype._cancelLabelAnimation,
+        };
+
+        // Swipe to another photo with the exact same display label (even slightly different coords):
+        // label must NOT blink, hide, or start an opacity fade animation.
+        win.GlobeHorizon.prototype.show.call(fakeHorizon, {
+            latitude: 47.62,
+            longitude: -122.04,
+            location: 'Sammamish',
+            state: 'Washington',
+        });
+        expect(animations).toEqual([]);
+        expect(fakeHorizon.placeLabel.textContent).toBe('Sammamish, Washington');
+        expect(fakeHorizon.placeLabel.style.opacity).toBe('1');
+
+        // Swipe to a photo with a different display label:
+        // transitions promptly with a subtle, non-zero dip and short delay.
+        win.GlobeHorizon.prototype.show.call(fakeHorizon, {
+            latitude: 35.66,
+            longitude: 139.7,
+            location: 'Shibuya',
+            state: 'Tokyo',
+        });
+        expect(animations).toHaveLength(1);
+        expect(fakeHorizon.placeLabel.textContent).toBe('Shibuya, Tokyo');
+        expect(animations[0]?.options.delay).toBeLessThanOrEqual(100);
+        expect(animations[0]?.options.duration).toBeLessThanOrEqual(200);
+        expect(animations[0]?.keyframes[0]?.opacity).toBeGreaterThan(0);
+    });
+
+    it('FrameModal._paint skips globe label dimming when swiping to a photo with the same place label', () => {
+        const win: Record<string, unknown> = {
+            Spring: globe.Spring,
+            matchMedia: () => ({ matches: false }),
+        };
+        new Function('window', readFileSync(join(repoRoot, 'js/modal.js'), 'utf8'))(win);
+        new Function('window', 'Modal', readFileSync(join(repoRoot, 'js/frameModal.js'), 'utf8'))(
+            win,
+            win.Modal,
+        );
+        const FrameModal = win.FrameModal as {
+            prototype: { _paint(t: number): void };
+        };
+
+        const makeNode = () => ({ style: { transform: '', opacity: '' } });
+        const fades: number[] = [];
+        const modal = {
+            transit: {
+                dir: 1,
+                t: 0,
+                committed: false,
+                samePlace: true,
+                leave: { node: makeNode(), veil: null },
+                enter: { node: makeNode(), veil: makeNode() },
+            },
+            modalDetails: { style: { opacity: '' } },
+            horizon: {
+                fadeName(opacity: number) {
+                    fades.push(opacity);
+                },
+            },
+        };
+
+        FrameModal.prototype._paint.call(modal, 0.5);
+        expect(fades).toEqual([]);
+
+        modal.transit.samePlace = false;
+        FrameModal.prototype._paint.call(modal, 0.5);
+        expect(fades).toHaveLength(1);
+        expect(fades[0]).toBeGreaterThanOrEqual(0.35);
+        expect(fades[0]).toBeLessThan(1);
     });
 });

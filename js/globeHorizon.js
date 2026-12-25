@@ -31,6 +31,12 @@ class GlobeHorizon extends GlobeExplorer {
         this.poses = null;
         this.span = 1;
         this.lead = 38;
+        this.title = null;
+        this.rolling = false;
+        this._bound = false;
+        this._draggedBeyond = false;
+        this._nameFade = 1;
+        this._labelAnimation = null;
         this._dirtyMeasure = true;
         this._resizeFrame = 0;
         modal.horizon = this;
@@ -68,6 +74,7 @@ class GlobeHorizon extends GlobeExplorer {
     }
 
     measure() {
+        this.forgetTitle();
         const width = this.root.clientWidth;
         const height = this.root.clientHeight;
         if (!width || !height) return;
@@ -142,6 +149,11 @@ class GlobeHorizon extends GlobeExplorer {
             : GlobeHorizon.mix(this.poses[1], this.poses[2], p - 1);
     }
 
+    /** Share of the place name shown by the globe rather than the viewer. */
+    static nameOnGlobe(raise) {
+        return window.Spring.ramp(0.12, 0.5, raise);
+    }
+
     _paint(p) {
         this._ensureMeasured();
         this.p = p;
@@ -152,14 +164,19 @@ class GlobeHorizon extends GlobeExplorer {
             this.globe.style.opacity = '';
             this.room.style.opacity = '';
             this.reticle.style.opacity = '0';
+            this.reticle.style.visibility = '';
             this.placeLabel.style.opacity = '0';
+            this.placeLabel.style.transform = '';
+            this.placeLabel.style.removeProperty('--on-globe');
+            this.placeLabel.style.removeProperty('--title-ink');
+            this.globeMap?.markers.setHush(1);
             if (this.modal.raise > 0) this.modal.recede(0);
             return;
         }
 
         const { width, height, radius } = this.view;
         const { ramp } = window.Spring;
-        const { cx, cy, r, lead } = this._pose(p);
+        const { cx, cy, r } = this._pose(p);
         const photo = this.context === 'photo';
 
         this.globe.style.transform = p === 2
@@ -172,16 +189,89 @@ class GlobeHorizon extends GlobeExplorer {
             const beyond = Math.max(0, p - 1);
             this.globe.style.opacity = String(ramp(0, 0.3, p));
             this.room.style.opacity = String(beyond);
-            this.reticle.style.transform = `translate3d(${cx}px, ${cy - lead * r}px, 0)`;
-            this.reticle.style.opacity = String(this.place ? ramp(0.45, 0.95, raise) : 0);
-            this.placeLabel.style.opacity = String(beyond);
+            this.globeMap?.markers.setHush(0.4 + 0.6 * beyond);
             this.modal.recede(raise);
+            if (this.place) {
+                this.reticle.style.opacity = '1';
+                this.placeLabel.style.opacity = String(
+                    GlobeHorizon.nameOnGlobe(raise) * (1 - ramp(0, 0.5, beyond))
+                );
+                this._placeMark();
+            } else {
+                this.reticle.style.opacity = '0';
+                this.placeLabel.style.opacity = '0';
+            }
         } else {
             const t = p / 2;
             this.globe.style.opacity = String(ramp(0, 0.25, t));
             this.room.style.opacity = String(ramp(0.05, 0.85, t));
+            this.globeMap?.markers.setHush(1);
             if (this.modal.raise > 0) this.modal.recede(0);
         }
+    }
+
+    /** The screen point of the photo's coordinates, or null behind the limb. */
+    _placeOnScreen() {
+        const { map } = this.globeMap;
+        const at = new window.maplibregl.LngLat(this.place.lng, this.place.lat);
+        if (map.transform.isLocationOccluded(at)) return null;
+        const { x, y } = map.project(at);
+        const { cx, cy, r } = this._pose(this.p);
+        const { width, height, radius } = this.view;
+        return { x: cx + ((x - width / 2) * r) / radius, y: cy + ((y - height / 2) * r) / radius };
+    }
+
+    /** Pins the mark and name to the photo's coordinates on every frame. */
+    _placeMark() {
+        if (!this.place || this.context !== 'photo') return;
+        const { cx, cy, r, lead } = this._pose(this.p);
+        const rest = { x: cx, y: cy - lead * r };
+        const at = this.globeMap && !this.rolling ? this._placeOnScreen() : rest;
+        this.reticle.style.visibility = at ? '' : 'hidden';
+        if (!at) return;
+        this.reticle.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`;
+        this._placeName(at, { cx, cy, r });
+    }
+
+    /** Carries the name from under the photo to the mark while the globe rises. */
+    _placeName(mark, disc) {
+        const { style } = this.placeLabel;
+        const raise = Math.min(1, this.p);
+        if (raise >= 1) {
+            style.transform = '';
+            style.removeProperty('--on-globe');
+            style.removeProperty('--title-ink');
+            return;
+        }
+        this.title = this.title || {
+            ...this.modal.titleBox(),
+            labelWidth: this.placeLabel.offsetWidth,
+            labelTop: this.placeLabel.offsetTop,
+            labelHeight: this.placeLabel.offsetHeight
+        };
+        const { title } = this;
+        const t = window.Spring.ramp(0.1, 0.96, raise);
+        const from = { x: title.x, y: title.y + (this.modal.lift?.caption || 0) * raise };
+        const to = { x: mark.x, y: mark.y + title.labelTop + title.labelHeight / 2 };
+        const x = from.x + (to.x - from.x) * t;
+        const y = from.y + (to.y - from.y) * t;
+        const scale = (title.width / Math.max(1, title.labelWidth)) * (1 - t) + t;
+        style.transform = `translate(-50%, 0) translate(${x - to.x}px, ${y - to.y}px) scale(${scale})`;
+
+        const across = Math.min(disc.r, Math.abs(x - disc.cx));
+        const limb = disc.cy - Math.sqrt(disc.r ** 2 - across ** 2);
+        style.setProperty('--on-globe', String(window.Spring.ramp(-14, 18, y - limb)));
+        style.setProperty('--title-ink', title.color);
+    }
+
+    forgetTitle() {
+        this.title = null;
+    }
+
+    fadeName(opacity) {
+        if (opacity === this._nameFade) return;
+        this._nameFade = opacity;
+        this.placeLabel.style.setProperty('--name-fade', String(opacity));
     }
 
     // ── movement ──
@@ -191,6 +281,7 @@ class GlobeHorizon extends GlobeExplorer {
         if (!this.pull) {
             if (this.stage === 0 && px <= 0) return;
             this.spring?.stop();
+            this._cancelLabelAnimation();
             this._commitContext();
             this._ensureMeasured();
             if (this.stage === 0 && this.context === 'gallery') {
@@ -199,10 +290,24 @@ class GlobeHorizon extends GlobeExplorer {
             }
             if (this.stage === 0) this._wake();
             this.pull = { from: this.p };
+            this._draggedBeyond = false;
         }
         const p = Math.min(2, Math.max(0, this.pull.from + px / this.span));
         this._paint(p);
         if (this.globeMap && !this.globeMap.active && p > 0) this.globeMap.setActive(true);
+        const { globeMap, place, view } = this;
+        const steady = place && globeMap && this.context === 'photo'
+            && !this.rolling && !this.root.classList.contains('is-exploring');
+        const beyond = Math.max(0, this.p - 1);
+        if (steady && (beyond > 0 || this._draggedBeyond)) {
+            this._draggedBeyond = beyond > 0;
+            const lat = Math.max(-80, place.lat - this.lead * (1 - beyond));
+            globeMap._stopTurn();
+            globeMap.map.jumpTo({
+                center: [place.lng, lat],
+                zoom: window.GlobeMap.zoomForDistance(view.distance, view.height, lat)
+            });
+        }
     }
 
     /** @param {number} pace px per ms in the raising direction */
@@ -228,6 +333,8 @@ class GlobeHorizon extends GlobeExplorer {
         this.spring?.stop();
         this.spring = null;
         this.pull = null;
+        this._draggedBeyond = false;
+        this._cancelLabelAnimation();
         this._paint(0);
         this.globeMap?.setActive(false);
         this._commitContext();
@@ -243,6 +350,8 @@ class GlobeHorizon extends GlobeExplorer {
         const stage = this.isDirect && target === 1 ? 2 : target;
         const wasHidden = this.stage === 0 && !this.pull;
         this.pull = null;
+        this._draggedBeyond = false;
+        this._cancelLabelAnimation();
         this.stage = stage;
         this.root.dataset.stage = String(stage);
         this.root.classList.remove('is-exploring');
@@ -367,16 +476,60 @@ class GlobeHorizon extends GlobeExplorer {
 
     /** Photo changed in the viewer. */
     show(image) {
+        const before = this.place;
+        const prevLabel = before?.label || '';
         this.place = GlobeHorizon.placeOf(image, this.modal.formatLocationWithState(image));
+        const nextLabel = this.place?.label || '';
         this._label();
         this.modal.modal.classList.toggle('has-place', Boolean(this.place));
         if (this.stage === 0) return;
+        this.fadeName(1);
+        const moved = Boolean(
+            this.place && before
+            && (this.place.lat !== before.lat || this.place.lng !== before.lng)
+        );
+        this.rolling = Boolean(moved && this.globeMap && !this.modal.prefersReducedMotion());
         this._paint(this.p);
         if (this.globeMap) void this._aim(GlobeHorizon.TURN_MS);
+        if (this.stage === 1 && nextLabel && nextLabel !== prevLabel && !this.modal.prefersReducedMotion()) {
+            this._animatePlaceLabel(this.rolling, Boolean(prevLabel));
+        }
+    }
+
+    _animatePlaceLabel(rolling, hadLabel) {
+        this._cancelLabelAnimation();
+        const { duration, rollingDelay, startOpacity } = GlobeHorizon.LABEL_SWAP;
+        this._labelAnimation = this.placeLabel.animate(
+            [{ opacity: hadLabel ? startOpacity : 0 }, {}],
+            {
+                duration,
+                delay: rolling ? rollingDelay : 0,
+                easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)',
+                fill: 'backwards'
+            }
+        );
+        this._labelAnimation.onfinish = () => { this._labelAnimation = null; };
+        this._labelAnimation.oncancel = () => { this._labelAnimation = null; };
+    }
+
+    _cancelLabelAnimation() {
+        if (!this._labelAnimation) return;
+        this._labelAnimation.cancel();
+        this._labelAnimation = null;
     }
 
     _label() {
         this.placeLabel.textContent = this.place?.label || '';
+        this.forgetTitle();
+        this._syncFocus();
+    }
+
+    _syncFocus() {
+        const { place } = this;
+        const image = place && this.imageService.getImageById(this.modal.currentImageId);
+        this.globeMap?.markers.setFocus(place
+            ? { lng: place.lng, lat: place.lat, key: image ? this._locationKeyFor(image) : '' }
+            : null);
     }
 
     /** @returns {{ lat: number, lng: number, label: string } | null} */
@@ -412,12 +565,20 @@ class GlobeHorizon extends GlobeExplorer {
         else void this._load();
     }
 
-    _ensureGlobe() {
+    async _ensureGlobe() {
         this.loading = this.loading || super._ensureGlobe().catch((error) => {
             this.loading = null;
             throw error;
         });
-        return this.loading;
+        const globe = await this.loading;
+        if (!this._bound) {
+            this._bound = true;
+            globe.map.on('render', () => {
+                if (this.p > 0.001) this._placeMark();
+            });
+            this._syncFocus();
+        }
+        return globe;
     }
 
     _load() {
@@ -451,6 +612,8 @@ class GlobeHorizon extends GlobeExplorer {
         if (ms === 0) {
             globe.fit(center);
             this.root.classList.remove('is-turning');
+            this.rolling = false;
+            if (this.p > 0.001) this._placeMark();
             if (!this.place) globe.setSpin(true);
             return;
         }
@@ -458,6 +621,8 @@ class GlobeHorizon extends GlobeExplorer {
         const arrived = await globe.turnTo(center, ms);
         if (!arrived) return;
         this.root.classList.remove('is-turning');
+        this.rolling = false;
+        if (this.p > 0.001) this._placeMark();
         if (!this.place) globe.setSpin(true);
     }
 
@@ -671,5 +836,6 @@ class GlobeHorizon extends GlobeExplorer {
 
 GlobeHorizon.TURN_MS = 620;
 GlobeHorizon.PHOTO_WARM_DELAY_MS = 200;
+GlobeHorizon.LABEL_SWAP = { duration: 180, rollingDelay: 80, startOpacity: 0.35 };
 
 window.GlobeHorizon = GlobeHorizon;

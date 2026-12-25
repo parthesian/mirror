@@ -70,10 +70,15 @@ class FrameModal extends Modal {
         };
     }
 
+    /** True when the open photo hands its place name onto the raised globe. */
+    get handsOver() {
+        return Boolean(this.horizon?.place);
+    }
+
     /** Current photo resting box and how it lifts when the globe rises beneath it. */
-    _seat() {
+    _seat(handsOver = this.handsOver) {
         const box = this._frameBox();
-        return { box, lift: this.isVerticalModal() ? this._liftOf(box) : FrameModal.LEVEL };
+        return { box, lift: this.isVerticalModal() ? this._liftOf(box, handsOver) : FrameModal.LEVEL };
     }
 
     /** Measure another photo's exact resting seat and restore before paint. */
@@ -82,7 +87,8 @@ class FrameModal extends Modal {
         const title = this.modalLocation.textContent;
         this.applyPhotoPlacement(image);
         this.modalLocation.textContent = this.formatLocationWithState(image) || title;
-        const seat = this._seat();
+        const handsOver = Boolean(window.GlobeHorizon?.placeOf(image));
+        const seat = this._seat(handsOver);
         this.modalLocation.textContent = title;
         const current = this.imageService.getImageById(this.currentImageId);
         if (current) this.applyPhotoPlacement(current);
@@ -90,10 +96,22 @@ class FrameModal extends Modal {
     }
 
     /**
-     * Slide the photo and place name into the space above the lower globe.
-     * Keeps full size unless a very short viewport cannot fit it.
+     * Slide the photo into the space above the lower globe.
+     * With the place name on the globe, the photo gets the full space above it.
      */
-    _liftOf(box) {
+    _liftOf(box, handsOver = this.handsOver) {
+        if (handsOver) {
+            const head = this.getSafeAreaTop() + 20;
+            const foot = window.innerHeight * this.horizon.domeTop - 28;
+            const scale = box.height > 0 ? Math.min(1, (foot - head) / box.height) : 1;
+            const height = box.height * scale;
+            const top = Math.min(box.top, head + (foot - head - height) / 2);
+            return {
+                y: top + height / 2 - (box.top + box.height / 2),
+                scale,
+                caption: top + height - (box.top + box.height)
+            };
+        }
         const head = this.getSafeAreaTop() + 12;
         const foot = window.innerHeight * this.horizon.domeTop - 18;
         const caption = (parseFloat(getComputedStyle(this.info).paddingTop) || 0) + this.modalLocation.offsetHeight;
@@ -102,6 +120,26 @@ class FrameModal extends Modal {
         const top = Math.min(box.top, head + (foot - head - height - caption) / 2);
         const y = top + height / 2 - (box.top + box.height / 2);
         return { y, scale, caption: top + height - (box.top + box.height) };
+    }
+
+    /** Where the place name's text rests in the viewer, before any lift. */
+    titleBox() {
+        let left = 0;
+        let top = 0;
+        for (let node = this.modalLocation; node; node = node.offsetParent) {
+            left += node.offsetLeft;
+            top += node.offsetTop;
+        }
+        const text = document.createRange();
+        text.selectNodeContents(this.modalLocation);
+        const { width } = text.getBoundingClientRect();
+        const height = this.modalLocation.offsetHeight;
+        return {
+            x: left + width / 2,
+            y: top + height / 2,
+            width,
+            color: getComputedStyle(this.modalLocation).color
+        };
     }
 
     static setLift(node, { y, scale }, raise) {
@@ -142,9 +180,16 @@ class FrameModal extends Modal {
         const from = this._seat();
         const to = image ? this._seatFor(image) : null;
         const current = this.imageService.getImageById(this.currentImageId);
+        const nextLabel = image
+            ? window.GlobeHorizon?.placeOf(image, this.formatLocationWithState(image))?.label || ''
+            : '';
+        const samePlace = Boolean(
+            image && this.horizon?.stage > 0 && nextLabel && nextLabel === (this.horizon.place?.label || '')
+        );
         this.transit = {
             dir,
             image,
+            samePlace,
             t: 0,
             committed: false,
             spring: null,
@@ -158,7 +203,7 @@ class FrameModal extends Modal {
     }
 
     _paint(t) {
-        const { dir, leave, enter, committed } = this.transit;
+        const { dir, leave, enter, committed, samePlace } = this.transit;
         const { ramp } = window.Spring;
         this.transit.t = t;
         if (enter) {
@@ -169,6 +214,9 @@ class FrameModal extends Modal {
         }
         if (!committed) {
             this.modalDetails.style.opacity = String(enter ? 1 - ramp(0, 0.45, t) : 1);
+            if (!samePlace) {
+                this.horizon?.fadeName(enter ? 1 - ramp(0, 0.55, t) * 0.65 : 1);
+            }
         }
     }
 
@@ -187,6 +235,7 @@ class FrameModal extends Modal {
         this.deck.replaceChildren();
         this.modal.classList.remove('is-in-transit');
         this.modalDetails.style.opacity = '';
+        this.horizon?.fadeName(1);
     }
 
     async _run(to, velocity) {
@@ -294,6 +343,7 @@ class FrameModal extends Modal {
     _settleLift() {
         this.lift = this._seat().lift;
         this._placeSheet();
+        this.horizon?.forgetTitle();
     }
 
     renderDetails(image) {
@@ -462,9 +512,15 @@ class FrameModal extends Modal {
         FrameModal.setLift(this.modalImageContainer, lift, raise);
         if (transit) FrameModal.setLift(transit.leave.node, transit.leave.lift, raise);
         if (transit?.enter) FrameModal.setLift(transit.enter.node, transit.enter.lift, raise);
-        const caption = vertical ? lift.caption : -window.innerHeight * 0.12;
+        const handing = raise > 0 && this.handsOver;
+        const caption = vertical ? lift.caption : (handing ? 0 : -window.innerHeight * 0.12);
         this.info.style.translate = raise > 0 ? `0 ${caption * raise}px` : '';
-        this.facts.style.opacity = raise > 0 && vertical ? String(fade) : '';
+        this.modalLocation.style.opacity = handing
+            ? String(1 - window.GlobeHorizon.nameOnGlobe(raise))
+            : '';
+        this.facts.style.opacity = handing
+            ? String(1 - window.Spring.ramp(0, 0.24, raise))
+            : raise > 0 && vertical ? String(fade) : '';
         if (raise > 0) this.modal.style.setProperty('--place-cue', String(fade));
         else this.modal.style.removeProperty('--place-cue');
     }

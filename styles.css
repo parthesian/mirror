@@ -2953,36 +2953,40 @@ body.exposure-1 { --leak-opacity: 0.35; }
     width: 220px;
     max-height: min(44vh, 320px);
     overflow-y: auto;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(18, 18, 18, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--pop-radius);
+    background: rgba(16, 16, 16, 0.8);
     backdrop-filter: blur(10px);
-    color: #ffffff;
-    padding: 0.45rem;
+    color: #f4f4f4;
+    font-family: var(--font-label);
+    padding: 0.8rem 0.6rem 0.5rem;
     z-index: 1002;
 }
 
 .globe-intersect-picker-title {
-    font-size: 0.6rem;
+    font-size: 0.62rem;
     color: var(--pop-ink-soft);
     letter-spacing: var(--pop-label-track);
     text-transform: uppercase;
-    margin-bottom: 0.4rem;
+    margin: 0 0.5rem 0.45rem;
 }
 
 .globe-intersect-picker-item {
     width: 100%;
     border: 1px solid transparent;
+    border-radius: 2px;
     background: transparent;
     color: inherit;
-    padding: 0.34rem 0.38rem;
+    font-family: inherit;
+    padding: 0.5rem;
     text-align: left;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 0.14rem;
-    margin-bottom: 0.28rem;
+    margin: 0;
     transition: border-color 0.2s ease, opacity 0.2s ease;
-    opacity: 0.82;
+    opacity: 1;
 }
 
 .globe-intersect-picker-item:hover {
@@ -2991,13 +2995,14 @@ body.exposure-1 { --leak-opacity: 0.35; }
 }
 
 .globe-intersect-picker-label {
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    letter-spacing: 0.01em;
+    font-family: var(--font-label);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
 }
 
 .globe-intersect-picker-country {
-    font-size: 0.6rem;
+    font-size: 0.62rem;
     color: var(--pop-ink-soft);
     letter-spacing: var(--pop-label-track);
     text-transform: uppercase;
@@ -3024,7 +3029,8 @@ body.exposure-1 { --leak-opacity: 0.35; }
 
 .globe-pick-confirm-card {
     border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(14, 14, 14, 0.78);
+    border-radius: var(--pop-radius);
+    background: rgba(16, 16, 16, 0.8);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     color: #f4f4f4;
@@ -3036,6 +3042,12 @@ body.exposure-1 { --leak-opacity: 0.35; }
     margin: 0 0 0.4rem;
     font-size: 0.62rem;
     color: var(--pop-ink-soft);
+}
+
+.globe-pick-confirm-title {
+    font-family: var(--font-label);
+    font-size: 1.3rem;
+    letter-spacing: 0.02em;
 }
 
 .globe-pick-confirm-meta {
@@ -3086,6 +3098,7 @@ body.exposure-1 { --leak-opacity: 0.35; }
 .globe-explorer-scene .maplibregl-ctrl.maplibregl-ctrl-attrib {
     background: rgba(8, 8, 8, 0.55);
     color: rgba(255, 255, 255, 0.5);
+    font-family: var(--font-label);
     font-size: 0.62rem;
     font-weight: 300;
     letter-spacing: 0.03em;
