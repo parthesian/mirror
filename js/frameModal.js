@@ -222,17 +222,35 @@ class FrameModal extends Modal {
 
     /** @param {1 | -1} dir @param {number} velocity progress per second at release */
     async step(dir, velocity = 0) {
-        if (!this.currentImageId || this.isNavigating) return;
+        if (!this.currentImageId) return;
+        const originId = this.currentImageId;
+        if (this._pendingStep && this._pendingStep.dir === dir && this._pendingStep.originId === originId) {
+            this._revert();
+            return;
+        }
+
+        const direction = dir > 0 ? 'next' : 'previous';
+        const token = ++this._navToken;
+        this._pendingStep = { token, dir, originId };
         this.isNavigating = true;
+
+        // Avoid freezing an edge rubber-band drag off-center while waiting on the next page.
+        if (this.transit && !this.transit.committed && !this.transit.image
+            && !this.peekAdjacentImage(originId, direction)) {
+            this._revert();
+        }
+
         try {
-            const found = await this.getAdjacentImage(this.currentImageId, dir > 0 ? 'next' : 'previous');
-            if (!this.isOpen) return;
+            const found = await this.getAdjacentImage(originId, direction);
+            if (!this.isOpen || this._navToken !== token || this.currentImageId !== originId) return;
             if (!found) {
                 this._revert();
                 return;
             }
             const image = this.imageService.getImageById(found.id) || found;
-            const dragged = this.transit && !this.transit.committed && this.transit.image?.id === image.id;
+            const dragged = Boolean(
+                this.transit && !this.transit.committed && this.transit.image?.id === image.id
+            );
             if (!dragged) this.land();
             super.clearPhotoMotion();
             if (!dragged && !this.prefersReducedMotion()) this._begin(dir, image);
@@ -241,9 +259,15 @@ class FrameModal extends Modal {
             this._captionDue = !this.prefersReducedMotion();
             this.currentImageId = image.id;
             this.loadImageContent(image);
-            if (this.transit) void this._run(1, velocity);
+            if (this.transit) void this._run(1, dragged ? velocity : 0);
+        } catch (error) {
+            console.error('FrameModal: failed to load adjacent image', error);
+            if (this._navToken === token) this._revert();
         } finally {
-            this.isNavigating = false;
+            if (this._pendingStep?.token === token) {
+                this._pendingStep = null;
+                this.isNavigating = false;
+            }
         }
     }
 
@@ -251,8 +275,8 @@ class FrameModal extends Modal {
         if (this.transit && !this.transit.committed) void this._run(0, 0);
     }
 
-    prefetchAdjacentImages(imageId) {
-        super.prefetchAdjacentImages(imageId);
+    _prefetchAdjacentMedia(imageId) {
+        super._prefetchAdjacentMedia(imageId);
         for (const direction of ['previous', 'next']) {
             const url = this.peekAdjacentImage(imageId, direction)?.url;
             if (!url) continue;
@@ -386,7 +410,11 @@ class FrameModal extends Modal {
         const dir = dx < 0 ? 1 : -1;
         if (!this.transit || (dx && this.transit.dir !== dir)) {
             this.land();
-            const next = this.peekAdjacentImage(this.currentImageId, dir > 0 ? 'next' : 'previous');
+            const direction = dir > 0 ? 'next' : 'previous';
+            const next = this.peekAdjacentImage(this.currentImageId, direction);
+            if (!next && dir > 0) {
+                this.ensurePaginationAhead(this.currentImageId);
+            }
             this._begin(dir, next ? this.imageService.getImageById(next.id) || next : null);
         }
         this._paint(Math.min(1, Math.abs(dx) / this.transit.span));
@@ -446,8 +474,14 @@ class FrameModal extends Modal {
         if (gesture.axis === 'x' && this.transit && !this.transit.committed) {
             const { dir, t, image, span } = this.transit;
             const pace = -dir * vx;
-            if (image && (pace > 0.3 || (t > 0.3 && pace > -0.2))) {
-                void this.step(dir, (pace * 1000) / span);
+            const direction = dir > 0 ? 'next' : 'previous';
+            const canStep = Boolean(
+                image
+                || this.peekAdjacentImage(this.currentImageId, direction)
+                || this.imageService?.hasMore
+            );
+            if (canStep && (pace > 0.3 || (t > 0.3 && pace > -0.2))) {
+                void this.step(dir, image ? (pace * 1000) / span : 0);
             } else {
                 this._revert();
             }

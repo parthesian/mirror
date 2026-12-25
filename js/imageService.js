@@ -651,7 +651,7 @@ class ImageService {
         const seq = ++this._loadSeq;
         this._activeFilterKey = key;
         this.activeLoadKind = 'fetch';
-        const promise = this.fetchImagesInternal();
+        const promise = this.fetchImagesInternal(seq);
         this.activeLoadPromise = promise;
         try {
             return await promise;
@@ -663,20 +663,23 @@ class ImageService {
         }
     }
 
-    async fetchImagesInternal() {
+    async fetchImagesInternal(seq = this._loadSeq) {
         this.isLoading = true;
 
         try {
             this.resetCollection();
 
             const result = await this.requestPhotos();
+            if (this._loadSeq !== seq) {
+                return this.images;
+            }
             this.mergePhotos(result.photos, { replace: true });
-            this.nextCursor = result.nextCursor;
-            this.hasMore = result.hasMore;
+            this.nextCursor = result.nextCursor || null;
+            this.hasMore = Boolean(result.hasMore && this.nextCursor);
 
             return this.images;
         } catch (error) {
-            if (error.name === 'AbortError') {
+            if (error.name === 'AbortError' || this._loadSeq !== seq) {
                 return this.images;
             }
             console.error('Failed to fetch images:', error);
@@ -690,7 +693,9 @@ class ImageService {
 
             throw new Error(`Failed to fetch images: ${error.message}`);
         } finally {
-            this.isLoading = false;
+            if (this._loadSeq === seq) {
+                this.isLoading = false;
+            }
         }
     }
 
@@ -724,7 +729,7 @@ class ImageService {
         const seq = ++this._loadSeq;
         this._activeFilterKey = this.filterKey();
         this.activeLoadKind = 'loadMore';
-        const promise = this.loadMorePhotosInternal();
+        const promise = this.loadMorePhotosInternal(seq);
         this.activeLoadPromise = promise;
         try {
             return await promise;
@@ -736,8 +741,9 @@ class ImageService {
         }
     }
 
-    async loadMorePhotosInternal() {
-        if (!this.nextCursor) {
+    async loadMorePhotosInternal(seq = this._loadSeq) {
+        const cursor = this.nextCursor;
+        if (!cursor) {
             this.hasMore = false;
             return [];
         }
@@ -745,20 +751,33 @@ class ImageService {
         this.isLoading = true;
 
         try {
-            const result = await this.requestPhotos(this.nextCursor);
+            const result = await this.requestPhotos(cursor);
+            if (this._loadSeq !== seq) {
+                return [];
+            }
             const addedPhotos = this.mergePhotos(result.photos);
-            this.nextCursor = result.nextCursor;
-            this.hasMore = result.hasMore;
+            const nextCursor = result.nextCursor || null;
+            const stalled = addedPhotos.length === 0 && (!nextCursor || nextCursor === cursor);
+            this.nextCursor = stalled ? null : nextCursor;
+            this.hasMore = stalled ? false : Boolean(result.hasMore && nextCursor);
+
+            if (addedPhotos.length > 0 && typeof document !== 'undefined' && typeof CustomEvent !== 'undefined') {
+                document.dispatchEvent(new CustomEvent('photosAppended', {
+                    detail: { count: addedPhotos.length }
+                }));
+            }
 
             return addedPhotos;
         } catch (error) {
-            if (error.name === 'AbortError') {
+            if (error.name === 'AbortError' || this._loadSeq !== seq) {
                 return [];
             }
             console.error('Failed to load more photos:', error);
             throw new Error(`Failed to load more photos: ${error.message}`);
         } finally {
-            this.isLoading = false;
+            if (this._loadSeq === seq) {
+                this.isLoading = false;
+            }
         }
     }
 
