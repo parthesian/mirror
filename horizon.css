@@ -405,6 +405,7 @@ body.exposure--1 .frame-veil {
 
 .main-content,
 .header {
+    touch-action: pan-y;
     touch-action: pan-y pinch-zoom;
 }
 

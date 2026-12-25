@@ -210,7 +210,8 @@ class GlobeHorizon extends GlobeExplorer {
         const step = this.isDirect ? 2 : 1;
         const at = this.p / step;
         const lean = this.p > this.stage ? 0.18 : -0.18;
-        const next = Math.abs(pace) < 0.35
+        const commitFlick = !(this.isDirect && this.stage === 0 && at < 0.08);
+        const next = Math.abs(pace) < 0.35 || (pace > 0 && !commitFlick)
             ? Math.round(at + lean)
             : pace > 0 ? Math.floor(at + 0.98) : Math.ceil(at - 0.98);
         void this.settle(Math.min(2, Math.max(0, next * step)), (pace * 1000) / this.span);
@@ -493,7 +494,7 @@ class GlobeHorizon extends GlobeExplorer {
             if (event.pointerId !== start.pointerId) return;
             maxTravel = Math.max(maxTravel, Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY));
             const px = along(event);
-            if (!moved && Math.abs(px) < 6) return;
+            if (!moved && Math.abs(px) < 14) return;
             moved = true;
             pace = pace * 0.35 + ((px - last.px) / Math.max(6, event.timeStamp - last.at)) * 0.65;
             last = { at: event.timeStamp, px };
@@ -509,7 +510,7 @@ class GlobeHorizon extends GlobeExplorer {
                 this.release(flick);
                 return;
             }
-            if (!tapToDismiss || event.type !== 'pointerup' || maxTravel >= 12 || this.stage !== 2) return;
+            if (!tapToDismiss || event.type !== 'pointerup' || maxTravel >= 18 || this.stage !== 2) return;
             if (this.pendingPick) {
                 this._hidePickConfirm();
                 return;
@@ -546,8 +547,12 @@ class GlobeHorizon extends GlobeExplorer {
         const cleanup = () => {
             window.clearTimeout(timer);
             document.removeEventListener('click', block, true);
+            document.removeEventListener('pointerdown', cleanup, true);
+            document.removeEventListener('touchstart', cleanup, true);
         };
         document.addEventListener('click', block, true);
+        document.addEventListener('pointerdown', cleanup, true);
+        document.addEventListener('touchstart', cleanup, true);
         const timer = window.setTimeout(cleanup, 350);
     }
 
@@ -586,9 +591,12 @@ class GlobeHorizon extends GlobeExplorer {
         let gesture = null;
         document.addEventListener('touchstart', (event) => {
             const [touch] = event.touches;
-            const ready = this.context === 'gallery'
+            const ready = Boolean(touch)
+                && this.context === 'gallery'
                 && !this.nextContext
                 && this.stage === 0
+                && !this.modal.isOpen
+                && !window.controlMenu?.isOpen
                 && event.touches.length === 1;
             gesture = ready && event.target.closest('.main-content, .header')
                 ? { startX: touch.clientX, startY: touch.clientY, startTime: performance.now(), axis: null }
@@ -607,9 +615,9 @@ class GlobeHorizon extends GlobeExplorer {
             if (!gesture.axis) {
                 const dx = touch.clientX - gesture.startX;
                 const dy = touch.clientY - gesture.startY;
-                if (Math.hypot(dx, dy) < 10) return;
-                // Only engage on a deliberate leftward swipe; leave vertical scroll and back-swipe untouched.
-                gesture.axis = dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+                if (Math.hypot(dx, dy) < 20) return;
+                // Only engage on a deliberate leftward swipe; leave taps, vertical scroll, and back-swipe untouched.
+                gesture.axis = dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.6 ? 'x' : 'y';
                 gesture.originX = touch.clientX;
                 return;
             }

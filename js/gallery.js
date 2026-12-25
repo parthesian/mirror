@@ -45,6 +45,10 @@ class Gallery {
         this.bottomSpacer = null;
         this._loadToken = 0;
         this._loadWatchdog = null;
+        this._lastScrollAt = -Infinity;
+        this._lastScrollY = window.scrollY || 0;
+        this._scrollSpeed = 0;
+        this._clearTrailingClick = null;
         this.loadQueue = new ImageLoadQueue({ limit: 8 });
 
         this.init();
@@ -102,7 +106,22 @@ class Gallery {
 
         document.addEventListener('photoUploaded', () => this.loadImages());
 
-        window.addEventListener('scroll', () => this.scheduleRefresh(), { passive: true });
+        window.addEventListener('scroll', () => {
+            const now = performance.now();
+            const y = window.scrollY || document.documentElement.scrollTop || 0;
+            const dt = now - this._lastScrollAt;
+            if (dt > 0 && dt < 200) {
+                const speed = Math.abs(y - this._lastScrollY) / Math.max(8, dt);
+                this._scrollSpeed = this._scrollSpeed * 0.4 + speed * 0.6;
+            } else {
+                this._scrollSpeed = 0;
+            }
+            this._lastScrollY = y;
+            this._lastScrollAt = now;
+            this.scheduleRefresh();
+        }, { passive: true });
+
+        this.bindGalleryTaps();
 
         window.addEventListener('resize', this.throttle(() => {
             if (this.isMorphing || this.isSettling || this.isReordering) {
@@ -711,7 +730,8 @@ class Gallery {
                 hoverPrefetchTimer = null;
             }
         };
-        item.addEventListener('pointerenter', () => {
+        item.addEventListener('pointerenter', (event) => {
+            if (event.pointerType === 'touch') return;
             clearHoverPrefetch();
             hoverPrefetchTimer = window.setTimeout(() => {
                 hoverPrefetchTimer = null;
@@ -915,6 +935,117 @@ class Gallery {
     }
 
     // ── modal ──
+
+    bindGalleryTaps() {
+        const activePointers = new Set();
+        let tap = null;
+
+        const cancelTap = () => {
+            tap = null;
+        };
+
+        const globeBusy = () => {
+            const globe = window.app?.globeExplorer;
+            return Boolean(globe && (globe.pull || globe.stage > 0));
+        };
+
+        this.galleryContainer.addEventListener('pointerdown', (event) => {
+            activePointers.add(event.pointerId);
+            if (!event.isPrimary || event.button !== 0 || activePointers.size > 1) {
+                cancelTap();
+                return;
+            }
+            if (window.modal?.isOpen || globeBusy()) {
+                cancelTap();
+                return;
+            }
+            const now = performance.now();
+            if (now - this._lastScrollAt < 50 && this._scrollSpeed > 3) {
+                cancelTap();
+                return;
+            }
+            const item = event.target?.closest?.('.gallery-item');
+            if (!item || !this.galleryContainer.contains(item)) {
+                cancelTap();
+                return;
+            }
+            tap = {
+                id: event.pointerId,
+                pointerType: event.pointerType || 'mouse',
+                item,
+                imageId: item.dataset.imageId || '',
+                startX: event.clientX,
+                startY: event.clientY,
+                startScrollY: window.scrollY || document.documentElement.scrollTop || 0,
+                maxTravel: 0,
+                dragged: false
+            };
+        });
+
+        window.addEventListener('pointermove', (event) => {
+            if (!tap || event.pointerId !== tap.id) return;
+            const travel = Math.hypot(event.clientX - tap.startX, event.clientY - tap.startY);
+            tap.maxTravel = Math.max(tap.maxTravel, travel);
+            const slop = tap.pointerType === 'mouse' ? 14 : 20;
+            const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+            if (tap.maxTravel > slop || Math.abs(scrollY - tap.startScrollY) > 4 || globeBusy()) {
+                tap.dragged = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('pointercancel', (event) => {
+            activePointers.delete(event.pointerId);
+            if (tap && event.pointerId === tap.id) cancelTap();
+        }, { passive: true });
+
+        window.addEventListener('pointerup', (event) => {
+            activePointers.delete(event.pointerId);
+            if (!tap || event.pointerId !== tap.id) return;
+            const pending = tap;
+            tap = null;
+
+            const travel = Math.max(
+                pending.maxTravel,
+                Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY)
+            );
+            const slop = pending.pointerType === 'mouse' ? 14 : 20;
+            const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+            if (pending.dragged || travel > slop || Math.abs(scrollY - pending.startScrollY) > 4) {
+                this.suppressTrailingClick();
+                return;
+            }
+            if (window.modal?.isOpen || globeBusy()) return;
+
+            const imageId = pending.item.isConnected ? pending.item.dataset.imageId : pending.imageId;
+            if (!imageId) return;
+
+            this.suppressTrailingClick();
+            this.openImageModal(imageId);
+        });
+    }
+
+    suppressTrailingClick() {
+        this._clearTrailingClick?.();
+        const block = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            cleanup();
+        };
+        const cleanup = () => {
+            window.clearTimeout(timer);
+            document.removeEventListener('click', block, true);
+            document.removeEventListener('pointerdown', cleanup, true);
+            document.removeEventListener('touchstart', cleanup, true);
+            if (this._clearTrailingClick === cleanup) {
+                this._clearTrailingClick = null;
+            }
+        };
+        this._clearTrailingClick = cleanup;
+        document.addEventListener('click', block, true);
+        document.addEventListener('pointerdown', cleanup, true);
+        document.addEventListener('touchstart', cleanup, true);
+        const timer = window.setTimeout(cleanup, 400);
+    }
 
     openImageModal(imageId) {
         document.dispatchEvent(new CustomEvent('openModal', { detail: { imageId } }));
