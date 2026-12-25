@@ -61,12 +61,11 @@ away, and it only gets sharper after that. It never changes size or blinks.
 
 - **Open immediately; show metadata in one piece.** The photo opens on the
   click, but list rows only carry the date. Painting that date first and the
-  place, camera, and globe later made the panel build up line by line, and the
-  globe kept the previous photo's location in between. The facts panel now
+  place and camera later made the panel build up line by line. The facts panel now
   stays hidden (its box kept, so nothing shifts) until the detail record
   arrives, then everything renders in one pass. A response for a photo you have
   already left is ignored. If the lookup fails, the panel shows the date from
-  the list row and hides the globe. The gallery prefetches details on hover
+  the list row. The gallery prefetches details on hover
   (the same 250ms hover that prefetches the full image), and the viewer
   prefetches details for its neighbours, so the panel is usually ready at once.
 - **Reserve the final frame first.** The `<img>` gets an explicit pixel width
@@ -101,22 +100,25 @@ the globe explorer's altitude controller is not involved.
 - **Hard stops.** Scale stays between 1 and 4. Panning stops at the edges of
   the magnified photo. Fit is scale 1 with no leftover translation.
 - **Scroll stays scroll.** A trackpad two-finger slide is a small or fractional
-  wheel delta, so it still moves the sheet and can dismiss it from the top.
+  wheel delta. Sliding down raises the globe. Sliding up lowers it, and then
+  puts the photo back.
   Only a ctrl/cmd pinch, a line/page wheel, or a large integer notch zooms.
-- **The browser does not zoom the page.** At fit, `touch-action` is `pan-y`,
-  so a one-finger vertical drag scrolls on the compositor and browser
-  pinch-zoom is off. While the photo is magnified, `touch-action` is `none`
-  and one finger pans the photo. Sheet listeners stay passive. The image alone
-  has a non-passive `touchmove`, and it calls `preventDefault` only during a
-  pinch or a pan.
+- **The browser does not zoom or scroll the page.** The viewer fits the
+  screen, so `touch-action` is `none` throughout and every one-finger drag
+  belongs to the viewer. While the photo is magnified, one finger pans it.
 - **A gesture lasts from the first finger down to the last finger up.** A
   second finger makes the whole gesture a pinch. It never navigates or
   dismisses, whichever order the fingers lift in. One finger is tracked, by
   its identifier.
-- **No photo change while magnified.** Swipes work again at fit. A swipe has
-  to be clearly horizontal (at least 1.8× the vertical) and either a quick
-  flick (≥ 40px, fast, under 350ms) or a deliberate drag across about 30% of
-  the screen.
+- **A drag picks one axis and keeps it.** Sideways changes photos, up raises
+  the globe, down puts the photo back. The photo and the globe follow the
+  finger, and the release speed carries into the spring that finishes the move.
+- **Two frames, not a resized photo.** During a swipe the leaving and entering
+  photos are separate frames, each laid out at its own resting box. A tall
+  photo and a wide one trade places without the page reflowing. The next photo
+  becomes current on release, so another swipe never waits for the first.
+  `js/photoStyles.js` decides how the frames look at each point.
+- **No photo change while magnified.** Swipes work again at fit.
 - **The next photo starts at fit.** Changing photos or closing the viewer
   clears the scale. A page-level pinch (`visualViewport.scale > 1`) still
   suppresses swipes, the same as a magnified photo.
