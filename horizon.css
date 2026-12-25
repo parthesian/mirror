@@ -2,7 +2,8 @@
    style picker. Loads after styles.css. */
 
 body {
-    --horizon: clamp(24px, 5.4svh, 46px);
+    --horizon: 46px;
+    --globe-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cellipse cx='8' cy='8' rx='3' ry='7'/%3E%3Cpath d='M1 8h14'/%3E%3C/svg%3E");
     --air: 214 224 236;
     --air-density: 0.5;
 }
@@ -80,7 +81,7 @@ body[data-globe-rest="horizon"]:has(#style-picker) .modal {
     padding-left: 0.72em;
     opacity: 0.5;
     background: currentColor;
-    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cellipse cx='8' cy='8' rx='3' ry='7'/%3E%3Cpath d='M1 8h14'/%3E%3C/svg%3E") right 58% / 0.56em 0.56em no-repeat;
+    --mark: var(--globe-mark) right 58% / 0.56em 0.56em no-repeat;
     -webkit-mask: var(--mark);
     mask: var(--mark);
 }
@@ -271,8 +272,21 @@ body.exposure--1 [data-photo-style="develop"] .frame-veil {
 }
 
 .globe-stage[data-context="photo"],
-.globe-stage.is-raised {
+.globe-stage.is-covering {
     z-index: 1001;
+}
+
+/* The gallery stays bright, and only settles into the page behind the globe. */
+[data-globe-mode="under"] .globe-stage[data-context="gallery"]::before {
+    content: '';
+    position: absolute;
+    inset: 55% 0 0;
+    opacity: var(--raise, 0);
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 88%, transparent) 62%, var(--bg));
+}
+
+body:has(.globe-stage[data-context="gallery"][data-stage="1"]) .main-content {
+    padding-bottom: 32svh;
 }
 
 .globe-room {
@@ -288,20 +302,13 @@ body.exposure--1 [data-photo-style="develop"] .frame-veil {
     transition: translate 260ms var(--ease);
 }
 
-.is-tucked .globe-tuck {
-    translate: calc(var(--horizon) * 0.6) 0;
-}
-
-.is-tucked[data-context="photo"] .globe-tuck,
+.is-tucked .globe-tuck,
 body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-tuck {
     translate: 0 calc(var(--horizon) + 10px);
 }
 
 @media (hover: hover) {
-    .globe-stage[data-stage="0"]:has(.globe-lip:hover) .globe-tuck {
-        translate: -9px 0;
-    }
-
+    [data-globe-rest="horizon"] .globe-stage[data-stage="0"]:has(.globe-lip:hover) .globe-tuck,
     .globe-stage[data-stage="0"][data-context="photo"]:has(.globe-lip:hover) .globe-tuck {
         translate: 0 -9px;
     }
@@ -418,22 +425,18 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
 
 .globe-lip {
     position: absolute;
+    bottom: 0;
     width: 9rem;
     height: 2.1rem;
     padding: 0;
     border: 0;
     background: none;
     color: var(--ink);
-    transform: translate(-50%, -100%);
+    font: 400 0.74rem / 1 var(--font-label);
+    transform: translateX(-50%);
     pointer-events: auto;
     touch-action: none;
     cursor: pointer;
-}
-
-[data-context="gallery"] .globe-lip {
-    width: 1.1rem;
-    height: 9rem;
-    transform: translate(-100%, -50%);
 }
 
 [data-globe-rest="horizon"] .globe-lip {
@@ -441,13 +444,63 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     height: var(--horizon);
 }
 
-[data-globe-rest="horizon"] [data-context="gallery"] .globe-lip {
-    width: calc(var(--horizon) * 0.5);
-    height: 12rem;
+.globe-lip-place {
+    display: none;
+}
+
+/* Over the gallery the handle carries the name of the place on screen. */
+[data-globe-rest="hidden"] [data-context="gallery"][data-stage="0"] .globe-lip {
+    bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    width: auto;
+    max-width: calc(100vw - 12.5rem);
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+    opacity: calc(1 - var(--raise, 0) * 5);
+    transition: opacity 260ms var(--ease), translate 260ms var(--ease);
+}
+
+[data-globe-rest="hidden"] [data-context="gallery"][data-stage="0"].is-tucked .globe-lip {
+    opacity: 0;
+    translate: 0 8px;
+    pointer-events: none;
+}
+
+[data-globe-rest="hidden"] [data-context="gallery"][data-stage="0"] .globe-lip-place {
+    display: block;
+    overflow: hidden;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-globe-rest="hidden"] [data-context="gallery"][data-stage="0"] .globe-lip::after {
+    content: '';
+    flex: none;
+    width: 0.95em;
+    height: 0.95em;
+    opacity: 0.55;
+    background: currentColor;
+    -webkit-mask: var(--globe-mark) center / contain no-repeat;
+    mask: var(--globe-mark) center / contain no-repeat;
 }
 
 .globe-stage:not([data-stage="0"]) .globe-lip {
     visibility: hidden;
+}
+
+/* While the globe is half up over the gallery, the handle is the globe itself. */
+.globe-stage[data-context="gallery"][data-stage="1"] .globe-lip {
+    visibility: visible;
+    width: 100%;
+    height: 27%;
 }
 
 .globe-lip:focus-visible {
@@ -455,29 +508,26 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     outline-offset: -3px;
 }
 
-/* ── the print pinned on the globe ── */
+/* ── the prints pinned on the globe ── */
 
-.globe-print,
-.globe-pin {
-    position: absolute;
-    left: 0;
-    top: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-.globe-print.is-lifted,
-.globe-pin.is-lifted {
-    visibility: visible;
+/* The page's copy of a photo steps aside while its print is on the globe. */
+.gallery-item.is-on-globe {
+    opacity: 0;
+    transition: none;
 }
 
 .globe-print {
+    position: absolute;
+    left: 0;
+    top: 0;
     padding: 0;
     border: 0;
     background: none;
     box-shadow: var(--photo-shadow);
+    opacity: var(--seen, 1);
     transition: opacity 180ms var(--ease);
     will-change: transform;
+    pointer-events: none;
     touch-action: none;
     cursor: zoom-in;
 }
@@ -496,21 +546,20 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
 }
 
-.globe-stage[data-stage="2"] .globe-print.is-lifted:not(.is-behind) {
+.globe-stage[data-stage="2"] .globe-print:not(.is-behind) {
     pointer-events: auto;
 }
 
-.globe-print.is-behind,
-.globe-pin.is-behind .globe-place,
-.globe-pin.is-behind::before {
-    opacity: 0;
-}
-
 .globe-pin {
+    position: absolute;
+    left: 0;
+    top: 0;
     color: #fff;
+    opacity: 0;
+    pointer-events: none;
 }
 
 .globe-pin::before {
@@ -523,12 +572,10 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 0 6px rgba(0, 0, 0, 0.6);
-    transition: opacity 180ms var(--ease);
 }
 
 .globe-pin .globe-place {
     top: 12px;
-    transition: opacity 180ms var(--ease);
 }
 
 /* ── full screen ── */
@@ -542,12 +589,15 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     pointer-events: auto;
 }
 
-/* The edge the globe came over: the top of a photo, the left of the gallery. */
 .globe-grip {
     position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    left: calc(50% - 4rem);
     z-index: 1002;
     display: grid;
     place-items: center;
+    width: 8rem;
+    height: 2.75rem;
     pointer-events: auto;
     touch-action: none;
     cursor: grab;
@@ -559,33 +609,11 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
 
 .globe-grip::before {
     content: '';
+    width: 2.4rem;
+    height: 4px;
     border-radius: 3px;
     background: currentColor;
     opacity: 0.32;
-}
-
-.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip {
-    top: env(safe-area-inset-top, 0px);
-    left: calc(50% - 4rem);
-    width: 8rem;
-    height: 2.75rem;
-}
-
-.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip::before {
-    width: 2.4rem;
-    height: 4px;
-}
-
-.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip {
-    left: 0;
-    top: calc(50% - 4rem);
-    width: 2.25rem;
-    height: 8rem;
-}
-
-.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip::before {
-    width: 4px;
-    height: 2.4rem;
 }
 
 .main-content,
@@ -600,7 +628,7 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     left: 50%;
     bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
     z-index: 1000;
-    display: none;
+    display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.5rem;
@@ -615,11 +643,20 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
     bottom: calc(var(--horizon) + 0.7rem);
 }
 
-.modal.active ~ .style-picker {
-    display: flex;
+.modal:not(.active) ~ .style-picker {
+    left: 0.8rem;
+    align-items: flex-start;
+    transform: none;
 }
 
-.modal.is-raised ~ .style-picker {
+.modal:not(.active) ~ .style-picker .style-picker-bar {
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.modal.is-raised ~ .style-picker,
+.globe-stage.is-raised ~ .style-picker {
     opacity: 0;
     pointer-events: none;
 }
@@ -681,8 +718,8 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
 }
 
 @media not all and (max-width: 768px) and (orientation: portrait) {
-    .style-picker,
-    [data-globe-rest="horizon"] .style-picker {
+    .modal.active ~ .style-picker,
+    [data-globe-rest="horizon"] .modal.active ~ .style-picker {
         left: auto;
         right: max(1rem, env(safe-area-inset-right, 0px));
         top: 0.7rem;
@@ -695,6 +732,7 @@ body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-t
 
 @media (prefers-reduced-motion: reduce) {
     .globe-tuck,
+    .globe-stage .globe-lip,
     .globe-focus,
     .globe-reticle,
     .globe-print,

@@ -2,6 +2,16 @@ import { expect, type Page, test } from '@playwright/test';
 
 type Point = { x: number; y: number };
 type Rect = { left: number; top: number; width: number; height: number };
+interface Place {
+    lat: number;
+    lng: number;
+    label: string;
+}
+interface GlobePrint {
+    print: { node: { getBoundingClientRect(): Rect } };
+    place: Place;
+    tile: { dataset: { imageId: string } };
+}
 interface PageMap {
     loaded(): boolean;
     getZoom(): number;
@@ -23,6 +33,7 @@ interface PageGlobe {
     markers: { clusters: { level: number; groups: string[][] } };
 }
 interface PageWindow {
+    scrollTo(x: number, y: number): void;
     app: {
         globeExplorer: {
             open(focus?: { latitude: number; longitude: number } | null): Promise<void>;
@@ -31,13 +42,17 @@ interface PageWindow {
             stage: number;
             p: number;
             context: string;
-            place: { lat: number; lng: number; label: string } | null;
+            place: Place | null;
             hasPlaceFilterData: boolean;
             globeMap: PageGlobe;
             locationGroupByKey: Map<string, { sample: { latitude: unknown; longitude: unknown } }>;
             sceneContainer: { getBoundingClientRect(): Rect };
             options: { globe: string; rest: string };
+            locations: unknown[];
+            prints: GlobePrint[];
+            _galleryPlace(): Place | null;
             _commitContext(): void;
+            _placePrints(): void;
             _paint(p: number): void;
             _pose(p: number): { cy: number; r: number };
         };
@@ -63,6 +78,7 @@ declare const document: {
         classList: { contains(name: string): boolean };
         getBoundingClientRect(): Rect & { bottom: number };
     };
+    querySelector(selector: string): { getBoundingClientRect(): Rect & { bottom: number } };
 };
 declare const navigator: object;
 
@@ -353,11 +369,11 @@ test.describe('on a phone', () => {
         expect(await page.evaluate(() => window.app.globeExplorer.isOpen)).toBe(false);
         await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
 
-        await page.touchscreen.tap(340, 420);
+        await page.touchscreen.tap(195, 780);
         await expectStage(page, 2);
         await expect(page.locator('#globe-explorer')).toHaveClass(/active/);
 
-        await swipe(page, { from: [60, 90], to: [340, 90] });
+        await swipe(page, { from: [195, 20], to: [195, 520] });
         await expect
             .poll(() => page.evaluate(() => window.app.globeExplorer.stage))
             .toBeLessThan(2);
@@ -368,6 +384,79 @@ test.describe('on a phone', () => {
         await swipe(page, { from: [200, 600], to: [204, 300] });
         await expect(page.locator('.globe-stage')).not.toHaveClass(/is-tucked/);
         await expectStage(page, 0);
+    });
+
+    test('the gallery names the place on screen, and the globe follows the scroll', async ({
+        page,
+    }) => {
+        // Software WebGL can take many seconds to hand over a context after another page.
+        test.slow();
+        const nearest = () =>
+            page.evaluate(() => window.app.globeExplorer._galleryPlace()?.label ?? '');
+        const lip = page.locator('#globe-lip');
+        await expect(lip).not.toHaveText('Globe');
+        expect(await nearest()).toContain(await lip.innerText());
+
+        const width = () =>
+            page.evaluate(
+                () => document.querySelector('.gallery-item').getBoundingClientRect().width,
+            );
+        const before = await width();
+        await lip.tap();
+        await expectStage(page, 1);
+        expect(await width()).toBe(before);
+
+        await page.evaluate(() => window.scrollTo(0, 900));
+        await expect
+            .poll(
+                async () =>
+                    (await page.locator('#globe-place').textContent()) === (await nearest()),
+            )
+            .toBe(true);
+
+        await page.touchscreen.tap(100, 260);
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await expectStage(page, 1);
+        const { place, photo } = await page.evaluate(() => {
+            const image = window.app.imageService.getImageById(window.modal.currentImageId);
+            return {
+                place: window.app.globeExplorer.place,
+                photo: { lat: Number(image.latitude), lng: Number(image.longitude) },
+            };
+        });
+        expect(place).toMatchObject(photo);
+    });
+
+    test('the gallery photos land on their places, and a print opens its photo', async ({
+        page,
+    }) => {
+        await page.goto('/?mock=1&globe=pin&rest=horizon');
+        await expect(page.locator('.gallery-item img').first()).toBeVisible();
+        await page.waitForFunction(() => window.app.globeExplorer.locations?.length > 0);
+        await swipe(page, { from: [195, 830], to: [195, 560] });
+        await expectStage(page, 2);
+        await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
+
+        const { offsets, wanted } = await page.evaluate(() => {
+            const globe = window.app.globeExplorer;
+            globe._placePrints();
+            return {
+                offsets: globe.prints.map(({ print, place }) => {
+                    const at = globe.globeMap.map.project([place.lng, place.lat]);
+                    const box = print.node.getBoundingClientRect();
+                    return Math.abs(box.left + box.width / 2 - at.x);
+                }),
+                wanted: globe.prints.at(-1)?.tile.dataset.imageId,
+            };
+        });
+        expect(offsets.length).toBeGreaterThan(3);
+        expect(Math.max(...offsets)).toBeLessThan(1);
+
+        await page.locator('.globe-print').last().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        expect(await page.evaluate(() => window.modal.currentImageId)).toBe(wanted);
+        await expect(page.locator('.globe-print')).toHaveCount(0);
+        await expect(page.locator('.gallery-item.is-on-globe')).toHaveCount(0);
     });
 
     test('in the viewer the globe rises to the photo place and follows the next photo', async ({
@@ -467,7 +556,7 @@ test.describe('on a phone', () => {
         await expectStage(page, 2);
         await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
 
-        const print = page.locator('#globe-print');
+        const print = page.locator('.globe-print');
         const pinned = () =>
             page.evaluate(() => {
                 const globe = window.app.globeExplorer;
@@ -475,7 +564,7 @@ test.describe('on a phone', () => {
                     globe.place?.lng ?? 0,
                     globe.place?.lat ?? 0,
                 ]);
-                const box = document.getElementById('globe-print').getBoundingClientRect();
+                const box = document.querySelector('.globe-print').getBoundingClientRect();
                 return {
                     size: Math.max(box.width, box.height),
                     across: Math.abs(box.left + box.width / 2 - at.x),
@@ -529,7 +618,7 @@ test.describe('on a phone', () => {
         await expect.poll(() => page.evaluate(() => window.modal.currentImageId)).not.toBe(before);
         await expectStage(page, 0);
         await page.waitForFunction(() => !window.modal.transit);
-        await expect(page.locator('#globe-print')).toBeHidden();
+        await expect(page.locator('.globe-print')).toBeHidden();
         await expect(page.locator('#modal-image')).toHaveCSS('opacity', '1');
     });
 

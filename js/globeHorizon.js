@@ -1,15 +1,15 @@
 /**
- * One globe that is always just out of view.
+ * One globe that is always just out of view, under the gallery and under a photo.
  *
- * Over a photo it rises from below. Over the gallery it comes from the right.
- * The same movement in reverse sends it away. `p` is the continuous position:
- * 0 rest, 1 peek, 2 full. A finger or a spring moves it, and everything on
- * screen is a function of it.
+ * `p` is the continuous position: 0 rest, 1 peek, 2 full. A finger or a spring
+ * moves it, and everything on screen is a function of it. A photo raises the
+ * globe with an upward swipe. The gallery scrolls that way, so there a swipe to
+ * the left rolls it in, and the globe turns to whatever is scrolled into view.
  *
  * Two choices are open in this prototype:
- *   ?globe=under    the globe stops halfway, under the photo, then fills the screen
- *   ?globe=pin      no stop halfway: the photo shrinks to a print on the globe
- *   ?rest=hidden    nothing shows at rest, and the place name brings the globe
+ *   ?globe=under    the globe stops halfway, under the photos, then fills the screen
+ *   ?globe=pin      no stop halfway: the photos shrink to prints on the globe
+ *   ?rest=hidden    nothing shows at rest, and a place name brings the globe
  *   ?rest=horizon   a shallow curve of the globe stays along the edge
  */
 class GlobeHorizon extends GlobeExplorer {
@@ -23,8 +23,13 @@ class GlobeHorizon extends GlobeExplorer {
         this.placeLabel = document.getElementById('globe-place');
         this.lip = document.getElementById('globe-lip');
         this.grip = document.getElementById('globe-grip');
-        this.main = document.querySelector('.main-content');
-        this.print = new window.GlobePrint();
+        this.printLayer = document.getElementById('globe-prints');
+        this.pin = document.getElementById('globe-pin');
+        this.pinLabel = document.getElementById('globe-pin-place');
+        this.lipLabel = document.getElementById('globe-lip-place');
+        /** @type {{ print: GlobePrint, place: object, look: object }[]} */
+        this.prints = [];
+        this.gathered = false;
         this.options = GlobeHorizon.fromSearch(window.location.search);
         this.context = 'gallery';
         this.stage = 0;
@@ -87,7 +92,10 @@ class GlobeHorizon extends GlobeExplorer {
         const full = { cx: width / 2, cy: height / 2, r: focal / Math.sqrt(distance ** 2 - 1), lead: 0 };
         const photo = this.context === 'photo';
         this.view = { width, height, distance, radius: full.r };
+        this.depth = Math.min(46, Math.max(24, height * 0.054));
+        document.body.style.setProperty('--horizon', `${this.depth}px`);
         document.body.dataset.globeRest = this.options.rest;
+        document.body.dataset.globeMode = this.options.globe;
         this.root.dataset.context = this.context;
         this.room.classList.toggle('pop-surface', photo);
 
@@ -95,9 +103,9 @@ class GlobeHorizon extends GlobeExplorer {
         const rest = this._restPose(this.direct ? { ...peek, r: full.r, lead: 0 } : peek);
         this.poses = this.direct ? [rest, GlobeHorizon.mix(rest, full, 0.5), full] : [rest, peek, full];
         this.span = (photo ? height * 0.34 : Math.min(width * 0.55, 420)) * (this.direct ? 0.8 : 1);
-        this.lip.style.left = `${photo ? rest.cx : width}px`;
-        this.lip.style.top = `${photo ? height : rest.cy}px`;
-        this.print.drop();
+        this.lip.style.left = `${peek.cx}px`;
+        this._dropPrints();
+        this.gathered = false;
         this._paint(this.p);
         if (this.stage > 0) void this._aim(0);
     }
@@ -118,26 +126,26 @@ class GlobeHorizon extends GlobeExplorer {
 
     _galleryPeek() {
         const { width, height } = this.view;
-        const r = Math.min(width * 0.6, height * 0.38);
-        this.lead = 26;
-        return { cx: width - r * 0.02, cy: height / 2, r, lead: this._leadRatio() };
+        const r = Math.min(width * 0.72, height * 0.5);
+        this.lead = 38;
+        return { cx: width / 2, cy: height * this.domeTop + r, r, lead: this._leadRatio() };
     }
 
-    /** Out of sight and a little smaller, or a wide curve as deep as the lip. */
+    /** Out of sight and a little smaller, or a wide curve along the bottom. */
     _restPose(near) {
         const { width, height, radius } = this.view;
-        const photo = this.context === 'photo';
         if (this.options.rest === 'hidden') {
             const r = near.r * 0.86;
-            return photo ? { ...near, r, cy: height + r + 8 } : { ...near, r, cx: width + r + 8 };
+            return this.context === 'photo'
+                ? { ...near, r, cy: height + r + 8 }
+                : { ...near, r, cx: width + r * 0.74, cy: height + r * 0.74 };
         }
-        const depth = photo ? this.lip.offsetHeight : this.lip.offsetWidth;
-        const chord = photo ? Math.min(width, near.cx * 2, (width - near.cx) * 2) * 1.06 : height * 0.62;
-        const r = Math.min(radius * 3, (chord ** 2 / 4 + depth ** 2) / (2 * depth));
-        return photo ? { ...near, r, cy: height - depth + r } : { ...near, r, cx: width - depth + r };
+        const chord = Math.min(width, near.cx * 2, (width - near.cx) * 2) * 1.06;
+        const r = Math.min(radius * 3, (chord ** 2 / 4 + this.depth ** 2) / (2 * this.depth));
+        return { ...near, r, cy: height - this.depth + r };
     }
 
-    /** Where the raised globe starts in the viewer, as a share of the screen height. */
+    /** Where the raised globe starts, as a share of the screen height. */
     get domeTop() {
         return this.modal.isVerticalModal() ? 0.72 : 0.67;
     }
@@ -151,15 +159,8 @@ class GlobeHorizon extends GlobeExplorer {
 
     /** The view centre that puts the place in the part of the disc that shows. */
     _aimAt({ lat, lng }) {
-        if (this.stage === 2 || this.direct) return { lat, lng };
-        if (this.context === 'photo') return { lat: Math.max(-80, lat - this.lead), lng };
-        const rad = Math.PI / 180;
-        const lead = this.lead * rad;
-        const reach = (value) => Math.asin(Math.min(1, Math.max(-1, value))) / rad;
-        return {
-            lat: Math.max(-80, Math.min(80, reach(Math.sin(lat * rad) / Math.cos(lead)))),
-            lng: lng + reach(Math.sin(lead) / Math.cos(lat * rad))
-        };
+        const centred = this.stage === 2 || this.direct;
+        return { lat: centred ? lat : Math.max(-80, lat - this.lead), lng };
     }
 
     static mix(from, to, t) {
@@ -177,7 +178,7 @@ class GlobeHorizon extends GlobeExplorer {
         const { width, height, radius } = this.view;
         const { ramp } = window.PhotoStyles;
         const { cx, cy, r, lead } = this._pose(p);
-        const { direct, pins } = this;
+        const { direct } = this;
         const photo = this.context === 'photo';
         const raise = direct ? p / 2 : Math.min(1, p);
         const beyond = direct ? ramp(0.1, 0.8, raise) : Math.max(0, p - 1);
@@ -188,43 +189,108 @@ class GlobeHorizon extends GlobeExplorer {
         this.globe.style.opacity = this.options.rest === 'hidden' ? String(ramp(0, 0.3, p)) : '';
         this.root.style.setProperty('--disc', `${radius * 2}px`);
         this.root.style.setProperty('--haze', String(Math.min(1, 2 - p)));
+        this.root.style.setProperty('--raise', String(raise));
         this.root.classList.toggle('is-raised', p > 0.001);
-        this.room.style.opacity = String(photo || direct ? beyond : raise * 0.5 + beyond * 0.5);
-        this.reticle.style.transform = photo
-            ? `translate3d(${cx}px, ${cy - lead * r}px, 0)`
-            : `translate3d(${cx - lead * r}px, ${cy}px, 0)`;
-        this.reticle.style.opacity = String(this.place && !pins ? ramp(0.45, 0.95, raise) : 0);
+        this.root.classList.toggle('is-covering', beyond > 0.01);
+        this.room.style.opacity = String(beyond);
+        this.reticle.style.transform = `translate3d(${cx}px, ${cy - lead * r}px, 0)`;
+        this.reticle.style.opacity = String(this.place && !direct ? ramp(0.45, 0.95, raise) : 0);
         this.placeLabel.style.opacity = String(photo ? beyond : raise);
 
         this.modal.recede(photo ? raise : 0);
-        this.main.style.transform = photo || raise === 0 ? '' : `translate3d(${-raise * 26}px, 0, 0)`;
-        this._placePrint();
+        this._placePrints();
     }
 
-    /** Keep the print on its place while the globe rises, turns or is explored. */
-    _placePrint() {
-        const { modal, print } = this;
-        if (!this.pins || this.p <= 0.001 || !modal.isOpen) {
-            print.drop();
+    /** Keep every print on its place while the globe rises, turns or is explored. */
+    _placePrints() {
+        const { p, direct, context, modal } = this;
+        if (!direct || p <= 0.001 || (context === 'photo' && !modal.isOpen)) {
+            this._dropPrints();
+            this.gathered = false;
             return;
         }
-        if (!print.box) print.lift({ src: modal.modalImage.src, box: modal._frameBox() });
-        const { width, height } = this.view;
-        print.place(this.p / 2, this._spot(), Math.min(132, Math.min(width, height) * 0.28));
+        if (!this.gathered) {
+            this.gathered = true;
+            this.prints = context === 'photo' ? this._gatherPhoto() : this._gatherGallery();
+        }
+        const t = p / 2;
+        for (const { print, place, look } of this.prints) print.place(t, this._spot(place), look);
+        const { x, y, behind } = this._spot(this.place);
+        this.pin.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        this.pin.style.opacity = String(this.place && !behind ? window.PhotoStyles.ramp(0.7, 1, t) : 0);
+        this.pinLabel.textContent = this.place?.label || '';
     }
 
-    _spot() {
+    _dropPrints() {
+        if (!this.prints.length) return;
+        for (const { print, tile } of this.prints) {
+            print.remove();
+            tile?.classList.remove('is-on-globe');
+        }
+        this.prints = [];
+        this.pin.style.opacity = '0';
+    }
+
+    _gatherPhoto() {
+        const { width, height } = this.view;
+        const { modal } = this;
+        const print = new window.GlobePrint(this.printLayer, {
+            src: modal.modalImage.src,
+            box: modal._frameBox(),
+            label: 'Back to the photo'
+        });
+        this._bindPull(print.node);
+        print.node.addEventListener('click', () => void this.close());
+        const look = { edge: Math.min(132, Math.min(width, height) * 0.28), stem: 15 };
+        return [{ print, place: this.place, look }];
+    }
+
+    /** The photos on screen, one pile of up to three per place. */
+    _gatherGallery() {
+        const { width, height } = this.view;
+        const edge = Math.min(92, Math.min(width, height) * 0.17);
+        const piles = new Map();
+        const prints = this._tilesByCentre()
+            .filter(({ tile, box }) => box.bottom > 0 && box.top < height && tile.querySelector('img')?.naturalWidth)
+            .slice(0, GlobeHorizon.MOST_PRINTS)
+            .map(({ tile, box, loc }) => {
+                const place = GlobeHorizon.placeOf(loc, this._formatLocationWithRegion(loc));
+                const key = `${place.lat.toFixed(1)},${place.lng.toFixed(1)}`;
+                const depth = piles.get(key) || 0;
+                piles.set(key, depth + 1);
+                const image = tile.querySelector('img');
+                const frame = image.getBoundingClientRect();
+                return {
+                    tile,
+                    place,
+                    source: { src: image.currentSrc || image.src, box: frame, label: `Open the photo from ${place.label}` },
+                    look: { edge, stem: 9, tilt: [0, -5, 6][depth] || 0, fade: depth < 3 ? 1 : 0 }
+                };
+            });
+        return prints.reverse().map(({ tile, place, source, look }) => {
+            const print = new window.GlobePrint(this.printLayer, source);
+            const { imageId } = tile.dataset;
+            this._bindPull(print.node);
+            print.node.addEventListener('click', () => {
+                void this.close().then(() => this.modal.open(imageId));
+            });
+            tile.classList.add('is-on-globe');
+            return { print, tile, place, look };
+        });
+    }
+
+    /** A place on screen. Without one, the foot of the page. */
+    _spot(place) {
         const { width, height, radius } = this.view;
-        if (!this.place) return { x: width / 2, y: height - 40, behind: false, label: '' };
-        const { lat, lng, label } = this.place;
+        if (!place) return { x: width / 2, y: height - 40, behind: false };
+        const { lat, lng } = place;
         const { cx, cy, r } = this._pose(this.p);
         const map = this.globeMap?.map;
         const at = map ? map.project([lng, lat]) : { x: width / 2, y: height / 2 };
         return {
             x: cx + ((at.x - width / 2) * r) / radius,
             y: cy + ((at.y - height / 2) * r) / radius,
-            behind: Boolean(map?.transform.isLocationOccluded(new window.maplibregl.LngLat(lng, lat))),
-            label
+            behind: Boolean(map?.transform.isLocationOccluded(new window.maplibregl.LngLat(lng, lat)))
         };
     }
 
@@ -341,6 +407,7 @@ class GlobeHorizon extends GlobeExplorer {
     }
 
     async _applyCurrentFilters(...range) {
+        this._dropPrints();
         if (this.modal.isOpen) void this.modal.close();
         await super._applyCurrentFilters(...range);
     }
@@ -352,6 +419,10 @@ class GlobeHorizon extends GlobeExplorer {
         window.clearTimeout(this.contextTimer);
         this.nextContext = context;
         if (context === 'photo') this.warm(700);
+        if (this.stage === 1 && this.modal.isVerticalModal()) {
+            this._carryOver();
+            return;
+        }
         if (this.p > 0.001) {
             void this.settle(0).then((arrived) => {
                 if (arrived) this._commitContext();
@@ -362,6 +433,17 @@ class GlobeHorizon extends GlobeExplorer {
         this.contextTimer = window.setTimeout(() => this._commitContext(), 200);
     }
 
+    /** In portrait the raised globe sits in the same spot under both, so it stays up. */
+    _carryOver() {
+        this.spring?.stop();
+        this.p = 1;
+        this.context = this.nextContext;
+        this.nextContext = null;
+        this.root.classList.remove('is-tucked');
+        this.measure();
+        if (this.context === 'gallery') this._follow();
+    }
+
     _commitContext() {
         if (!this.nextContext || this.p > 0.001) return;
         window.clearTimeout(this.contextTimer);
@@ -370,40 +452,39 @@ class GlobeHorizon extends GlobeExplorer {
         this.measure();
         void this.root.offsetWidth;
         this.root.classList.remove('is-tucked');
-        this._hint();
+        if (this.context === 'photo') this._hint();
+        else this._nameLip();
     }
 
-    /** Once a session for the gallery and once for a photo, the globe leans in and out to show where it is. */
+    /** Once a session, the globe leans in and out under a photo to show where it is. */
     _hint() {
         window.clearTimeout(this.hintTimer);
         this.hintTimer = window.setTimeout(() => {
-            const key = `${GlobeHorizon.HINT_KEY}-${this.context}`;
-            const settled = this.root.classList.contains('is-ready') && !document.getElementById('intro-veil');
-            if (!settled || GlobeHorizon.seen(key)) return;
+            if (!this.root.classList.contains('is-ready') || GlobeHorizon.hinted()) return;
             void this._nod().then((shown) => {
-                if (shown) GlobeHorizon.markSeen(key);
+                if (shown) GlobeHorizon.markHinted();
             });
         }, 800);
     }
 
-    static seen(key) {
+    static hinted() {
         try {
-            return window.sessionStorage.getItem(key) === '1';
+            return window.sessionStorage.getItem(GlobeHorizon.HINT_KEY) === '1';
         } catch {
             return true;
         }
     }
 
-    static markSeen(key) {
+    static markHinted() {
         try {
-            window.sessionStorage.setItem(key, '1');
+            window.sessionStorage.setItem(GlobeHorizon.HINT_KEY, '1');
         } catch {
             // Private modes can refuse storage. The hint then never plays.
         }
     }
 
     async _nod() {
-        if (this.p > 0 || this.nextContext || this.modal.transit || this.modal.prefersReducedMotion()) return false;
+        if (this.context !== 'photo' || this.p > 0 || this.nextContext || this.modal.transit || this.modal.prefersReducedMotion()) return false;
         if (!await this._lean(0.34, 6)) return true;
         await new Promise((resolve) => { window.setTimeout(resolve, 260); });
         if (this.stage === 0 && !this.pull) await this._lean(0, 6);
@@ -445,19 +526,36 @@ class GlobeHorizon extends GlobeExplorer {
         return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, label } : null;
     }
 
-    /** The place of the gallery photo nearest the middle of the screen. */
-    _galleryPlace() {
+    /** Gallery photos with a known place, nearest the middle of the open screen first. */
+    _tilesByCentre() {
         if (this.locationsIndexed !== this.locations) {
             this.locationsIndexed = this.locations;
             this.locationById = new Map(this.locations.map((loc) => [String(loc.id), loc]));
         }
         const { width, height } = this.view;
-        const nearest = Array.from(document.querySelectorAll('.gallery-item'), (tile) => {
+        const middle = height * (this.direct ? 0.5 : this.domeTop / 2);
+        return Array.from(document.querySelectorAll('.gallery-item'), (tile) => {
             const box = tile.getBoundingClientRect();
-            const gap = Math.hypot(box.left + box.width / 2 - width * 0.35, box.top + box.height / 2 - height / 2);
-            return { gap, loc: this.locationById.get(tile.dataset.imageId) };
-        }).filter(({ loc }) => loc).sort((a, b) => a.gap - b.gap)[0];
+            const gap = Math.hypot(box.left + box.width / 2 - width / 2, box.top + box.height / 2 - middle);
+            return { tile, box, gap, loc: this.locationById.get(tile.dataset.imageId) };
+        }).filter(({ loc }) => GlobeHorizon.placeOf(loc)).sort((a, b) => a.gap - b.gap);
+    }
+
+    _galleryPlace() {
+        const [nearest] = this._tilesByCentre();
         return nearest ? GlobeHorizon.placeOf(nearest.loc, this._formatLocationWithRegion(nearest.loc)) : null;
+    }
+
+    /** At rest over the gallery, the handle says where the photos on screen are from. */
+    _nameLip() {
+        if (this.context === 'gallery' && this.stage === 0) {
+            this.lipLabel.textContent = this._galleryPlace()?.label.split(',')[0] || 'Globe';
+        }
+    }
+
+    async _fetchLocations() {
+        await super._fetchLocations();
+        this._nameLip();
     }
 
     // ── globe ──
@@ -475,7 +573,7 @@ class GlobeHorizon extends GlobeExplorer {
     _ensureGlobe() {
         this.loading = this.loading || this._fetchLocations()
             .then(() => super._ensureGlobe())
-            .then(() => this.globeMap.map.on('move', () => this._placePrint()))
+            .then(() => this.globeMap.map.on('move', () => this._placePrints()))
             .catch((error) => {
                 this.loading = null;
                 throw error;
@@ -528,18 +626,10 @@ class GlobeHorizon extends GlobeExplorer {
     _bindPulls() {
         this._bindPull(this.lip);
         this._bindPull(this.grip);
-        this._bindPull(this.print.photo);
-        this.print.photo.addEventListener('click', () => void this.close());
         this.lip.addEventListener('click', () => {
-            if (this.stage === 0) this.advance();
+            if (this.stage < 2) this.advance();
         });
-        this.lip.addEventListener('pointerenter', (event) => {
-            this.warm(0);
-            if (event.pointerType === 'mouse' && this.options.rest === 'hidden') void this._lean(0.26);
-        });
-        this.lip.addEventListener('pointerleave', () => {
-            if (this.stage === 0 && this.p > 0) void this._lean(0);
-        });
+        this.lip.addEventListener('pointerenter', () => this.warm(0));
 
         const beside = (event) => {
             if (this.stage !== 2 || !this.globeMap) return false;
@@ -575,7 +665,13 @@ class GlobeHorizon extends GlobeExplorer {
 
     _startPull(start) {
         this._dropPull();
-        const along = (event) => (this.context === 'photo' ? start.clientY - event.clientY : start.clientX - event.clientX);
+        let axis = this.context === 'photo' ? 'y' : null;
+        const along = (event) => {
+            const up = start.clientY - event.clientY;
+            const left = start.clientX - event.clientX;
+            if (!axis && Math.hypot(up, left) >= 6) axis = Math.abs(up) > Math.abs(left) ? 'y' : 'x';
+            return axis === 'x' ? left : up;
+        };
         const listening = new AbortController();
         let last = { at: start.timeStamp, px: 0 };
         let pace = 0;
@@ -619,6 +715,7 @@ class GlobeHorizon extends GlobeExplorer {
                 event.preventDefault();
                 event.stopPropagation();
             }
+            if (toPhoto && this.modal.isVerticalModal()) return;
             void this.settle(onDisc ? 2 : 0);
         }, true);
 
@@ -633,7 +730,7 @@ class GlobeHorizon extends GlobeExplorer {
         }, true);
     }
 
-    /** Swiping the gallery sideways brings the globe in. Scrolling tucks the sliver away. */
+    /** Swiping the gallery sideways brings the globe in. Scrolling tucks away what shows at rest. */
     _bindGallery() {
         let gesture = null;
         document.addEventListener('touchstart', (event) => {
@@ -669,6 +766,8 @@ class GlobeHorizon extends GlobeExplorer {
         document.addEventListener('touchend', end, { passive: true });
         document.addEventListener('touchcancel', end, { passive: true });
 
+        document.addEventListener('galleryUpdated', () => this._nameLip());
+
         let untuck = 0;
         let follow = 0;
         window.addEventListener('scroll', () => {
@@ -677,8 +776,10 @@ class GlobeHorizon extends GlobeExplorer {
                 this.root.classList.add('is-tucked');
                 window.clearTimeout(untuck);
                 untuck = window.setTimeout(() => {
-                    if (!this.nextContext) this.root.classList.remove('is-tucked');
-                }, 320);
+                    if (this.nextContext) return;
+                    this._nameLip();
+                    this.root.classList.remove('is-tucked');
+                }, 420);
                 return;
             }
             follow = follow || window.setTimeout(() => {
@@ -700,6 +801,7 @@ class GlobeHorizon extends GlobeExplorer {
 /** The first of each is the default. */
 GlobeHorizon.OPTIONS = { globe: ['under', 'pin'], rest: ['hidden', 'horizon'] };
 GlobeHorizon.TURN_MS = 620;
+GlobeHorizon.MOST_PRINTS = 14;
 GlobeHorizon.HINT_KEY = 'mirror-globe-hint';
 
 window.GlobeHorizon = GlobeHorizon;

@@ -117,6 +117,12 @@ the globe explorer's altitude controller is not involved.
   the photo slides up at full size. With `?globe=pin` it goes straight to full
   screen and the photo becomes a print on its place (`js/globePrint.js`).
   `?rest=hidden` and `?rest=horizon` choose what shows before the swipe.
+- **The gallery uses the same globe, from the same edge.** Up scrolls there, so
+  a swipe to the left raises it, and so does the handle at the bottom. Halfway,
+  the photos keep their size and still scroll, and the globe turns to the photo
+  nearest the middle. With `?globe=pin` the photos on screen shrink to prints on
+  their places, and a print opens its photo. With `?rest=hidden` the handle is a
+  pill with the name of the place on screen.
 - **Two frames, not a resized photo.** During a swipe the leaving and entering
   photos are separate frames, each laid out at its own resting box. A tall
   photo and a wide one trade places without the page reflowing. The next photo

@@ -304,16 +304,19 @@ class FrameModal extends Modal {
     }
 
     close() {
-        if (this.isOpen) {
-            this.horizon.enter('gallery');
+        const { isOpen } = this;
+        const closed = super.close();
+        if (isOpen) {
             this.modal.classList.remove('is-pulled');
             this.modal.style.opacity = '';
+            this.horizon.enter('gallery');
         }
-        return super.close();
+        return closed;
     }
 
     _onOverlayClosed() {
         this.land();
+        this.raise = 0;
         this._setPull(0);
         super._onOverlayClosed();
     }
@@ -399,7 +402,8 @@ class FrameModal extends Modal {
 
     /** The globe is coming up, and the photo makes room for it. @param {number} raise 0 to 1 */
     recede(raise) {
-        if (raise === this.raise) return;
+        // A photo that is fading out keeps its place.
+        if (raise === this.raise || !this.isOpen) return;
         if (this.raise === 0) this.lift = this._seat().lift;
         this.raise = raise;
         this._placeSheet();
