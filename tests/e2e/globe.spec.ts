@@ -1,7 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
 type Point = { x: number; y: number };
-type Rect = { left: number; top: number; width: number; height: number };
+type Rect = {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+};
 interface PageMap {
     loaded(): boolean;
     getZoom(): number;
@@ -16,6 +23,7 @@ interface PageMap {
 interface PageGlobe {
     map: PageMap;
     spinning: boolean;
+    turn: object | null;
     setSpin(enabled: boolean): void;
     focus(lng: number, lat: number): void;
     markerHits(x: number, y: number, radius: number): { keys: string[] }[];
@@ -27,21 +35,29 @@ interface PageWindow {
             open(focus?: { latitude: number; longitude: number } | null): Promise<void>;
             close(): Promise<void>;
             isOpen: boolean;
+            stage: number;
+            p: number;
+            context: string;
+            place: { lat: number; lng: number; label: string } | null;
             hasPlaceFilterData: boolean;
             globeMap: PageGlobe;
             locationGroupByKey: Map<string, { sample: { latitude: unknown; longitude: unknown } }>;
             sceneContainer: { getBoundingClientRect(): Rect };
+            _commitContext(): void;
+            _paint(p: number): void;
+            _pose(p: number): { cx: number; cy: number; r: number };
         };
-        imageService: { getImageById(id: string): { latitude: unknown; longitude: unknown } };
-        globeService: {
-            instances: Map<
-                unknown,
-                { geometry: { parameters: { widthSegments: number; heightSegments: number } } }
-            >;
+        imageService: {
+            images: { id: string; width: number; height: number }[];
+            getImageById(id: string): { latitude: unknown; longitude: unknown };
         };
     };
-    modal: { currentImageId: string };
-    threeLoader: { sphereSegments(): number };
+    modal: {
+        currentImageId: string;
+        transit: object | null;
+        open(id: string): Promise<void>;
+        onViewportChange(): void;
+    };
     GlobeMap: {
         fitDistance(width: number, height: number): number;
         zoomForDistance(distance: number, height: number, lat: number): number;
@@ -49,8 +65,18 @@ interface PageWindow {
 }
 declare const window: PageWindow;
 declare const document: {
-    getElementById(id: string): { classList: { contains(name: string): boolean } };
+    getElementById(id: string): {
+        classList: { contains(name: string): boolean };
+        getBoundingClientRect(): Rect;
+    };
+    querySelector(selector: string): {
+        getBoundingClientRect(): Rect;
+    } | null;
 };
+declare function getComputedStyle(
+    element: unknown,
+    pseudoElement?: string | null,
+): { opacity: string; visibility: string };
 declare const navigator: object;
 
 const TILE_HOSTS = /tiles\.versatiles\.org|gibs\.earthdata\.nasa\.gov/;
@@ -72,11 +98,47 @@ async function openExplorer(page: Page, focus?: { latitude: number; longitude: n
     await page.evaluate((location) => window.app.globeExplorer.open(location), focus ?? null);
 }
 
+interface TouchTo {
+    from: [number, number];
+    to: [number, number];
+}
+
+/** One finger, moved in steps, through the browser's own touch input. */
+async function swipe(page: Page, { from, to }: TouchTo) {
+    const session = await page.context().newCDPSession(page);
+    const at = (t: number) => [
+        { x: from[0] + (to[0] - from[0]) * t, y: from[1] + (to[1] - from[1]) * t, id: 1 },
+    ];
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 10; step += 1) {
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: at(step / 10),
+        });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function expectStage(page: Page, stage: number) {
+    await page.waitForFunction((wanted) => {
+        const globe = window.app.globeExplorer;
+        return globe.stage === wanted && globe.p === wanted && !globe.globeMap?.turn;
+    }, stage);
+}
+
+async function placeCueOpacity(page: Page) {
+    return page.evaluate(() =>
+        Number(getComputedStyle(document.getElementById('modal-location'), '::after').opacity),
+    );
+}
+
 test.beforeEach(async ({ page }) => {
     await blockTiles(page);
 });
 
-test('the gallery never loads MapLibre before the explorer opens', async ({ page }) => {
+test('the gallery and photo viewer stay hidden at rest and never load MapLibre until pulled', async ({
+    page,
+}) => {
     const urls = trackRequests(page);
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
@@ -86,8 +148,30 @@ test('the gallery never loads MapLibre before the explorer opens', async ({ page
         .click();
     await page.waitForFunction(() => window.app.globeExplorer.hasPlaceFilterData);
 
+    expect(
+        await page.evaluate(
+            () => getComputedStyle(document.getElementById('globe-stage')).visibility,
+        ),
+    ).toBe('hidden');
     expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
     expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await page.locator('.gallery-item').first().click();
+    await expect(page.locator('#modal.active')).toBeVisible();
+    await expect(page.locator('#modal-location')).toBeVisible();
+    await page.waitForTimeout(200);
+
+    expect(
+        await page.evaluate(
+            () => getComputedStyle(document.getElementById('globe-stage')).visibility,
+        ),
+    ).toBe('hidden');
+    expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
+    expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+    await expect(page.locator('#globe-rotate-toggle')).toHaveCount(0);
+    await expect(page.locator('#globe-explorer-close')).toHaveCount(0);
+    await expect(page.locator('#globe-lip')).toHaveCount(0);
 });
 
 test('the far view loads the photo and the countries file, and no tiles', async ({ page }) => {
@@ -144,26 +228,6 @@ test('focusing a photo centres it at any latitude, at the fit zoom, and stops th
     ).toBeCloseTo(-10, 3);
 });
 
-test('clicking the photo globe opens the explorer on that photo', async ({ page }) => {
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
-    const modalGlobe = page.locator('#modal-globe');
-    await expect(modalGlobe).toBeVisible();
-    await expect(modalGlobe.locator('canvas')).toBeVisible();
-    const photo = await page.evaluate(() => {
-        const image = window.app.imageService.getImageById(window.modal.currentImageId);
-        return { lat: Number(image.latitude), lng: Number(image.longitude) };
-    });
-    await modalGlobe.click();
-    await page.waitForFunction(
-        () => window.app.globeExplorer.isOpen && Boolean(window.app.globeExplorer.globeMap),
-    );
-
-    const center = await page.evaluate(() => window.app.globeExplorer.globeMap.map.getCenter());
-    expect(center.lat).toBeCloseTo(photo.lat, 3);
-    expect(center.lng).toBeCloseTo(photo.lng, 3);
-});
-
 test('a drag turns the globe north-up and stops the idle spin', async ({ page }) => {
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
@@ -186,14 +250,12 @@ test('a drag turns the globe north-up and stops the idle spin', async ({ page })
             bearing: globe.map.getBearing(),
             pitch: globe.map.getPitch(),
             spinning: globe.spinning,
-            paused: document.getElementById('globe-rotate-toggle').classList.contains('paused'),
         };
     });
     expect(Math.abs(after.lng - before)).toBeGreaterThan(5);
     expect(after.bearing).toBe(0);
     expect(after.pitch).toBe(0);
     expect(after.spinning).toBe(false);
-    expect(after.paused).toBe(true);
 });
 
 test('panning at a fixed zoom never regroups the markers', async ({ page }) => {
@@ -263,7 +325,9 @@ test('wheel zoom moves in steps and the camera can reach street level', async ({
     expect(close).toBeCloseTo(12, 3);
 });
 
-test('tapping a photo place offers that place', async ({ page }) => {
+test('tapping a photo place offers that place, Escape dismisses the prompt, and clicking empty backdrop closes the globe', async ({
+    page,
+}) => {
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
     const target = await page.evaluate(async () => {
@@ -286,11 +350,43 @@ test('tapping a photo place offers that place', async ({ page }) => {
     }, target);
 
     await page.mouse.click(point.x, point.y);
-    await expect(
-        page
-            .locator('#globe-pick-confirm:not([hidden]), #globe-intersect-picker:not(.hidden)')
-            .first(),
-    ).toBeVisible();
+    const pickUi = page
+        .locator('#globe-pick-confirm:not([hidden]), #globe-intersect-picker:not(.hidden)')
+        .first();
+    await expect(pickUi).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(pickUi).toBeHidden();
+    expect(await page.evaluate(() => window.app.globeExplorer.stage)).toBe(2);
+
+    // At fit zoom, clicking empty space outside the globe closes the globe.
+    await page.evaluate(({ lng, lat }) => {
+        window.app.globeExplorer.globeMap.focus(lng, lat);
+    }, target);
+    await page.mouse.click(24, 24);
+    await expectStage(page, 0);
+    await expect(page.locator('#globe-explorer')).toBeHidden();
+});
+
+test('desktop place-name globe cue hides when the globe rises and reappears when it hides', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+    await page.locator('.gallery-item').first().click();
+    await expect(page.locator('#modal.active')).toBeVisible();
+    await expect(page.locator('#modal-location')).toBeVisible();
+    expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
+
+    await page.locator('#modal-location').click();
+    await expectStage(page, 1);
+    expect(await placeCueOpacity(page)).toBeCloseTo(0, 2);
+
+    await page.mouse.click(200, 200);
+    await expectStage(page, 0);
+    await expect(page.locator('#modal.active')).toBeVisible();
+    expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
 });
 
 test('save-data keeps the explorer on the photo and country lines', async ({ page }) => {
@@ -316,41 +412,196 @@ test('save-data keeps the explorer on the photo and country lines', async ({ pag
     expect(urls.filter((url) => TILE_HOSTS.test(url))).toEqual([]);
 });
 
-test('phone photo view shows the location globe', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    const globe = page.locator('#modal-globe');
-    await expect(globe).toBeVisible();
-    await expect(globe.locator('canvas')).toBeVisible();
-
-    const sized = await globe.evaluate((node) => {
-        const box = node.getBoundingClientRect();
-        return { width: box.width, height: box.height, hidden: node.classList.contains('hidden') };
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?mock=1');
+        await expect(page.locator('.gallery-item').first()).toBeVisible();
     });
-    expect(sized.hidden).toBe(false);
-    expect(sized.width).toBeGreaterThan(40);
-    expect(sized.height).toBeGreaterThan(40);
-});
 
-test('the photo modal globe stays on Three.js and never loads MapLibre', async ({ page }) => {
-    const urls = trackRequests(page);
-    await page.goto('/?mock=1');
-    await page.locator('.gallery-item').first().click();
-    const globe = page.locator('#modal-globe');
-    await expect(globe.locator('canvas')).toBeVisible();
-    await page.waitForTimeout(500);
+    test('swiping left on the gallery opens the full-screen globe directly and swiping right closes it', async ({
+        page,
+    }) => {
+        // Rightward swipe at rest does nothing and never loads MapLibre.
+        await swipe(page, { from: [80, 420], to: [260, 420] });
+        await expectStage(page, 0);
+        expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
 
-    const segments = await page.evaluate(() => {
-        const inst = window.app.globeService.instances.get(document.getElementById('modal-globe'));
-        return {
-            width: inst?.geometry.parameters.widthSegments,
-            height: inst?.geometry.parameters.heightSegments,
-            expected: window.threeLoader.sphereSegments(),
-        };
+        // Leftward swipe goes straight from hidden (0) to full-screen (2).
+        await swipe(page, { from: [330, 420], to: [120, 424] });
+        await expectStage(page, 2);
+        await expect(page.locator('#globe-explorer')).toHaveClass(/active/);
+        await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
+
+        // Swiping right on the empty space above the globe returns straight to hidden (0).
+        await swipe(page, { from: [60, 90], to: [340, 90] });
+        await expectStage(page, 0);
+        await expect(page.locator('#globe-explorer')).toBeHidden();
+        expect(
+            await page.evaluate(
+                () => getComputedStyle(document.getElementById('globe-stage')).visibility,
+            ),
+        ).toBe('hidden');
     });
-    expect(segments.width).toBe(segments.expected);
-    expect(segments.height).toBe(segments.expected);
-    expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+
+    test('scrolling the gallery leaves the globe hidden without loading MapLibre', async ({
+        page,
+    }) => {
+        await swipe(page, { from: [200, 600], to: [204, 300] });
+        await expectStage(page, 0);
+        expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
+    });
+
+    test('in the viewer the globe rises under the photo, hides the place cue, follows swipes, and returns cleanly', async ({
+        page,
+    }) => {
+        await page.locator('.gallery-item').first().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await expect(page.locator('#modal-location')).toBeVisible();
+        expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
+
+        await swipe(page, { from: [195, 560], to: [195, 340] });
+        await expectStage(page, 1);
+
+        // Both extra metadata and the place-name globe cue vanish while the globe is visible.
+        expect(await placeCueOpacity(page)).toBeCloseTo(0, 2);
+        expect(
+            await page.evaluate(() =>
+                Number(getComputedStyle(document.querySelector('.modal-facts')).opacity),
+            ),
+        ).toBeCloseTo(0, 2);
+
+        const reading = () =>
+            page.evaluate(() => {
+                const globe = window.app.globeExplorer;
+                const image = window.app.imageService.getImageById(window.modal.currentImageId);
+                return {
+                    id: window.modal.currentImageId,
+                    place: globe.place,
+                    photo: { lat: Number(image.latitude), lng: Number(image.longitude) },
+                };
+            });
+        const first = await reading();
+        expect(first.place).toMatchObject(first.photo);
+
+        // Swiping horizontally while the globe is raised switches photos and turns the globe.
+        await swipe(page, { from: [300, 250], to: [90, 250] });
+        await expect.poll(async () => (await reading()).id).not.toBe(first.id);
+        const second = await reading();
+        expect(second.place).toMatchObject(second.photo);
+        await expectStage(page, 1);
+        expect(await placeCueOpacity(page)).toBeCloseTo(0, 2);
+
+        // Tapping the raised globe disc enters full-screen exploration.
+        await page.touchscreen.tap(195, 780);
+        await expectStage(page, 2);
+        const center = await page.evaluate(() => window.app.globeExplorer.globeMap.map.getCenter());
+        expect(center.lat).toBeCloseTo(second.photo.lat, 2);
+        expect(center.lng).toBeCloseTo(second.photo.lng, 2);
+
+        // Tapping empty space outside the globe puts the globe away, keeps the photo open, and restores the cue.
+        await page.touchscreen.tap(30, 80);
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+        expect((await reading()).id).toBe(second.id);
+        expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
+        expect(
+            await page.evaluate(() =>
+                Number(getComputedStyle(document.querySelector('.modal-facts')).opacity),
+            ),
+        ).toBeCloseTo(1, 2);
+    });
+
+    test('the raised globe leaves the photo its size and clears the place name', async ({
+        page,
+    }) => {
+        for (const viewport of [
+            { width: 390, height: 844 },
+            { width: 390, height: 664 },
+            { width: 320, height: 568 },
+        ]) {
+            await page.setViewportSize(viewport);
+            for (const shape of ['tall', 'wide']) {
+                const fit = await page.evaluate(async (wanted) => {
+                    const { images } = window.app.imageService;
+                    const ratio = (image: { width: number; height: number }) =>
+                        image.width / image.height;
+                    const sorted = [...images].sort((a, b) => ratio(a) - ratio(b));
+                    const [chosen] = wanted === 'tall' ? sorted : sorted.reverse();
+                    if (chosen) await window.modal.open(chosen.id);
+                    window.modal.onViewportChange();
+                    const globe = window.app.globeExplorer;
+                    const box = (id: string) => document.getElementById(id).getBoundingClientRect();
+                    const rest = box('modal-image').width;
+                    globe._commitContext();
+                    globe._paint(1);
+                    const pose = globe._pose(1);
+                    const reading = {
+                        kept: box('modal-image').width / rest,
+                        top: box('modal-image').top,
+                        clear: pose.cy - pose.r - box('modal-location').bottom,
+                    };
+                    globe._paint(0);
+                    return reading;
+                }, shape);
+                expect(fit.kept).toBeGreaterThan(viewport.height < 600 ? 0.9 : 0.97);
+                expect(fit.top).toBeGreaterThanOrEqual(0);
+                expect(fit.clear).toBeGreaterThan(8);
+            }
+        }
+    });
+
+    test('tapping the place name raises the globe and hides the cue, and tapping outside lowers it', async ({
+        page,
+    }) => {
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await expect(page.locator('#modal-location')).toBeVisible();
+        expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
+
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 1);
+        expect(await placeCueOpacity(page)).toBeCloseTo(0, 2);
+
+        await page.touchscreen.tap(195, 20);
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+        expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
+    });
+
+    test('browser back dismisses full-screen globe back to the photo, then closes the photo', async ({
+        page,
+    }) => {
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 1);
+        await page.touchscreen.tap(195, 780);
+        await expectStage(page, 2);
+
+        await page.goBack();
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+
+        await page.goBack();
+        await expect(page.locator('#modal.active')).toHaveCount(0);
+    });
+
+    test('a photo swipe lands a globe that is still closing', async ({ page }) => {
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 1);
+        const before = await page.evaluate(() => {
+            void window.app.globeExplorer.close();
+            return window.modal.currentImageId;
+        });
+        await swipe(page, { from: [320, 300], to: [90, 300] });
+        await expect.poll(() => page.evaluate(() => window.modal.currentImageId)).not.toBe(before);
+        await expectStage(page, 0);
+        await page.waitForFunction(() => !window.modal.transit);
+        await expect(page.locator('#modal-image')).toHaveCSS('opacity', '1');
+    });
 });
