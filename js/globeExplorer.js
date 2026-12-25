@@ -16,9 +16,6 @@ class GlobeExplorer {
         this.pickConfirmCopy = document.getElementById('globe-pick-confirm-copy');
         this.pickConfirmApply = document.getElementById('globe-pick-confirm-apply');
         this.pickConfirmCancel = document.getElementById('globe-pick-confirm-cancel');
-        this.openBtn = document.getElementById('globe-btn'); // optional; CONTROL menu opens the globe now
-        this.closeBtn = document.getElementById('globe-explorer-close');
-        this.rotateToggleBtn = document.getElementById('globe-rotate-toggle');
         this.filterPanel = document.getElementById('country-filter-panel');
         this.filterToggleBtn = document.getElementById('country-filter-toggle');
         this.filterToggleIcon = document.getElementById('country-filter-toggle-icon');
@@ -64,7 +61,6 @@ class GlobeExplorer {
 
         this._bindEvents();
         this._setFilterPanelExpanded(false);
-        this._bindPrefetchIntent();
         this._warmup();
     }
 
@@ -324,11 +320,10 @@ class GlobeExplorer {
     async _createGlobe() {
         const boundaries = await window.countryBoundaries.ensureLoaded();
         const globe = await window.GlobeMap.create(this.sceneContainer, {
-            image: window.threeLoader.loadEarthImage(),
+            image: window.earthImage.load(),
             countries: boundaries.lines,
             onTap: (tap) => this._onGlobeTap(tap),
-            onHover: (point) => this._onGlobeHover(point),
-            onSpinChange: () => this._syncRotateToggleUI()
+            onHover: (point) => this._onGlobeHover(point)
         });
         globe.setPlaces(this._places());
         globe.setRoutes(window.globeRoutes.arcSegments(this.locations, (loc) => this._locationKeyFor(loc)));
@@ -431,8 +426,6 @@ class GlobeExplorer {
     // ── event wiring ──
 
     _bindEvents() {
-        this.openBtn?.addEventListener('click', () => this.open());
-        this.closeBtn?.addEventListener('click', () => this.close());
         this.pickConfirmApply?.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -465,7 +458,6 @@ class GlobeExplorer {
         });
         this.filterClearBtn?.addEventListener('click', () => this._clearFilter());
         this.filterToggleBtn?.addEventListener('click', () => this._toggleFilterPanel());
-        this.rotateToggleBtn?.addEventListener('click', () => this._toggleRotation());
 
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape' || (!this.isOpen && !this.isExiting)) {
@@ -540,7 +532,6 @@ class GlobeExplorer {
                 this._focusLocation(focusLocation);
             }
             globe.setActive(true);
-            this._syncRotateToggleUI();
         } catch (err) {
             console.error('[GlobeExplorer] failed to initialize', err);
         }
@@ -552,7 +543,6 @@ class GlobeExplorer {
         if (!this.isOpen) return Promise.resolve();
         this._hidePickConfirm();
         this._hideIntersectPicker();
-        this._suppressGhostClick();
         this.backStack?.release('globe');
         return this.lifecycle.close();
     }
@@ -607,12 +597,7 @@ class GlobeExplorer {
     prefetch() {
         this._prefetchGeo();
         window.countryBoundaries?.ensureLoaded();
-        window.threeLoader?.prefetchEarthImage();
-    }
-
-    _bindPrefetchIntent() {
-        this.openBtn?.addEventListener('pointerenter', () => this.prefetch());
-        this.openBtn?.addEventListener('focus', () => this.prefetch());
+        window.earthImage?.prefetch();
     }
 
     _prefetchGeo() {
@@ -623,32 +608,13 @@ class GlobeExplorer {
 
     _warmup() {
         // Idle warmup must not race first-viewport thumbnails, and fetches
-        // only the filter data. Opening the CONTROL menu adds borders and
-        // the earth photo.
+        // only the filter data. GlobeHorizon loads the globe on first pull.
         const start = () => this._prefetchGeo();
         if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(start, { timeout: 3500 });
         } else {
             window.setTimeout(start, 1400);
         }
-    }
-
-    _toggleRotation() {
-        this.globeMap?.setSpin(!this.globeMap.spinning);
-    }
-
-    _syncRotateToggleUI() {
-        if (!this.rotateToggleBtn) return;
-        const spinning = this.globeMap ? this.globeMap.spinning : true;
-        this.rotateToggleBtn.classList.toggle('paused', !spinning);
-        this.rotateToggleBtn.setAttribute(
-            'aria-label',
-            spinning ? 'Pause globe rotation' : 'Resume globe rotation'
-        );
-        this.rotateToggleBtn.setAttribute(
-            'title',
-            spinning ? 'Pause rotation' : 'Resume rotation'
-        );
     }
 
     // ── data ──
@@ -1249,17 +1215,6 @@ class GlobeExplorer {
         if (window.gallery) {
             await window.gallery.loadImages();
         }
-    }
-
-    _suppressGhostClick() {
-        const block = (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-        };
-        document.addEventListener('click', block, true);
-        window.setTimeout(() => {
-            document.removeEventListener('click', block, true);
-        }, 450);
     }
 
     async _applyFilter(filterType, filterValue, takenFrom = null, takenTo = null, label = '') {

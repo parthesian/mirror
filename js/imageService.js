@@ -75,6 +75,11 @@ class ImageService {
         return 640;
     }
 
+    /** Pages preview domains answer 404 for /cdn-cgi/image/, so their grid shows the stored photo. */
+    static isPagesPreview() {
+        return window.location?.hostname?.endsWith('.pages.dev') === true;
+    }
+
     isDerivedThumbUrl(url, id) {
         if (!url) {
             return true;
@@ -101,7 +106,7 @@ class ImageService {
     buildPhotoAssetUrl(id, variant = 'full', options = {}) {
         const safeId = encodeURIComponent(id);
         const basePath = `/api/photos/${safeId}/image`;
-        if (variant === 'thumb') {
+        if (variant === 'thumb' && !ImageService.isPagesPreview()) {
             const width = Number(options.width) || this.thumbEdge || 640;
             return this.buildApiUrl(`/cdn-cgi/image/width=${width},height=${width},fit=scale-down,quality=82,format=auto${basePath}`);
         }
