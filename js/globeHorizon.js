@@ -587,7 +587,7 @@ class GlobeHorizon extends GlobeExplorer {
 
     _bindTaps() {
         document.addEventListener('click', (event) => {
-            if (this.stage !== 1 || event.target?.closest?.('#control-menu')) return;
+            if (this.stage !== 1 || event.target?.closest?.('#control-menu, #globe-study')) return;
             const { cx, cy, r } = this._pose(this.p);
             const onDisc = Math.hypot(event.clientX - cx, event.clientY - cy) <= r;
             event.preventDefault();

@@ -1,0 +1,199 @@
+/* Globe type study. Loads after horizon.css; see js/globeStudy.js. */
+
+/* ── place name on the globe ── */
+
+.globe-place {
+    --name-ink: color-mix(in srgb, #fff calc(var(--on-globe, 1) * 100%), var(--title-ink, #fff));
+    color: var(--name-ink);
+    filter: opacity(var(--name-fade, 1));
+    text-wrap: balance;
+    text-shadow:
+        0 0 5px rgb(0 0 0 / calc(0.85 * var(--on-globe, 1))),
+        0 0 2px rgb(0 0 0 / calc(0.7 * var(--on-globe, 1)));
+}
+
+[data-studylabel="sans"] .globe-place {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.17em;
+    /* Tracking trails the last letter; this puts the word back on centre. */
+    text-indent: 0.17em;
+    max-width: min(18rem, 86vw);
+}
+
+[data-studylabel="serif"] .globe-place {
+    font-family: var(--font-display);
+    font-size: 1.36rem;
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    max-width: min(21rem, 86vw);
+    text-shadow:
+        0 0 9px rgb(0 0 0 / calc(0.75 * var(--on-globe, 1))),
+        0 0 2px rgb(0 0 0 / calc(0.6 * var(--on-globe, 1)));
+}
+
+/* ── ring only ── */
+
+[data-studymark="pointer"] .globe-focus {
+    display: none;
+}
+
+[data-studymark="pointer"] .globe-place {
+    top: 18px;
+}
+
+[data-studymark="pointer"][data-studylabel="serif"] .globe-place {
+    top: 16px;
+}
+
+/* The name is pinned to the map, so it can stay while the globe is dragged. */
+[data-studymark="pointer"] .is-exploring .globe-place {
+    visibility: inherit;
+}
+
+/* ── panels ── */
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) :is(.globe-intersect-picker, .globe-pick-confirm-card) {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--pop-radius);
+    background: rgba(16, 16, 16, 0.8);
+    color: #f4f4f4;
+}
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) .globe-intersect-picker {
+    padding: 0.8rem 0.6rem 0.5rem;
+    font-family: var(--font-label);
+}
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) .globe-intersect-picker-title {
+    margin: 0 0.5rem 0.45rem;
+    font-size: 0.62rem;
+}
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) .globe-intersect-picker-item {
+    margin: 0;
+    padding: 0.5rem;
+    border-radius: 2px;
+    font-family: inherit;
+    opacity: 1;
+}
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) .globe-intersect-picker-country {
+    font-size: 0.62rem;
+}
+
+:is([data-studypanels="sans"], [data-studypanels="paired"]) .maplibregl-ctrl-attrib {
+    font-family: var(--font-label);
+}
+
+[data-studypanels="paired"] .globe-intersect-picker-label {
+    font-size: 1.2rem;
+    line-height: 1.2;
+}
+
+[data-studypanels="sans"] .globe-intersect-picker-label {
+    font-family: var(--font-label);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+}
+
+[data-studypanels="sans"] .globe-pick-confirm-title {
+    font-family: var(--font-label);
+    font-size: 1.3rem;
+    letter-spacing: 0.02em;
+}
+
+/* ── switcher ── */
+
+.globe-study {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 0.6rem);
+    right: 0.75rem;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+    color: var(--ink);
+    font-family: var(--font-label);
+}
+
+.globe-study button {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.globe-study .globe-study-toggle {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.globe-study-panel {
+    width: 17.5rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: var(--pop-radius);
+    background: var(--surface-solid);
+    font-size: 0.8rem;
+}
+
+.globe-study-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.globe-study-row + .globe-study-row {
+    border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.globe-study-row > span {
+    color: var(--ink-dim);
+}
+
+.globe-study-row button {
+    min-height: 2.5rem;
+    padding: 0 0.45rem;
+    opacity: 0.5;
+}
+
+.globe-study-row > div {
+    margin-right: -0.45rem;
+}
+
+.globe-study-presets button {
+    margin: 0 -0.45rem;
+}
+
+.globe-study-row button[aria-pressed="true"] {
+    opacity: 1;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
+}
+
+.globe-study button:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
+
+@media (min-width: 769px) {
+    .globe-study {
+        top: 1rem;
+        right: 1rem;
+    }
+}
