@@ -459,36 +459,39 @@ test('the caption fits every phone, holds its column in landscape, and exposures
         ];
     })()`)) as string[];
 
-    for (const viewport of [
-        { width: 412, height: 915 },
-        { width: 390, height: 844 },
-        { width: 390, height: 664 },
-        { width: 375, height: 667 },
-        { width: 320, height: 568 },
-    ]) {
-        await page.setViewportSize(viewport);
-        for (const id of shapes) {
-            const fit = (await page.evaluate(`(async () => {
-                const service = window.app.imageService;
-                await service.ensurePhotoDetail('${id}');
-                Object.assign(service.getImageById('${id}'), ${JSON.stringify(longest)});
-                await window.modal.open('${id}');
-                window.modal.onViewportChange();
-                const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-                const content = document.querySelector('.modal-content');
-                return {
-                    overflowX: content.scrollWidth - content.clientWidth,
-                    overflowY: content.scrollHeight - content.clientHeight,
-                    captionBelowPhoto: box('#modal-location').top - box('#modal-image').bottom,
-                    pickerClear: box('#style-picker').top - box('.modal-metadata').bottom,
-                    photoHeight: box('#modal-image').height
-                };
-            })()`)) as Record<string, number>;
-            expect(fit.overflowX).toBeLessThanOrEqual(0);
-            expect(fit.overflowY).toBeLessThanOrEqual(0);
-            expect(fit.captionBelowPhoto).toBeGreaterThan(8);
-            expect(fit.pickerClear).toBeGreaterThanOrEqual(0);
-            expect(fit.photoHeight).toBeGreaterThan(100);
+    for (const rest of ['horizon', 'hidden']) {
+        await page.evaluate(`window.app.globeExplorer.configure({ rest: '${rest}' })`);
+        for (const viewport of [
+            { width: 412, height: 915 },
+            { width: 390, height: 844 },
+            { width: 390, height: 664 },
+            { width: 375, height: 667 },
+            { width: 320, height: 568 },
+        ]) {
+            await page.setViewportSize(viewport);
+            for (const id of shapes) {
+                const fit = (await page.evaluate(`(async () => {
+                    const service = window.app.imageService;
+                    await service.ensurePhotoDetail('${id}');
+                    Object.assign(service.getImageById('${id}'), ${JSON.stringify(longest)});
+                    await window.modal.open('${id}');
+                    window.modal.onViewportChange();
+                    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+                    const content = document.querySelector('.modal-content');
+                    return {
+                        overflowX: content.scrollWidth - content.clientWidth,
+                        overflowY: content.scrollHeight - content.clientHeight,
+                        captionBelowPhoto: box('#modal-location').top - box('#modal-image').bottom,
+                        pickerClear: box('#style-picker').top - box('.modal-metadata').bottom,
+                        photoHeight: box('#modal-image').height
+                    };
+                })()`)) as Record<string, number>;
+                expect(fit.overflowX).toBeLessThanOrEqual(0);
+                expect(fit.overflowY).toBeLessThanOrEqual(0);
+                expect(fit.captionBelowPhoto).toBeGreaterThan(8);
+                expect(fit.pickerClear).toBeGreaterThanOrEqual(0);
+                expect(fit.photoHeight).toBeGreaterThan(100);
+            }
         }
     }
 

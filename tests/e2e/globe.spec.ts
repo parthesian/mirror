@@ -36,10 +36,22 @@ interface PageWindow {
             globeMap: PageGlobe;
             locationGroupByKey: Map<string, { sample: { latitude: unknown; longitude: unknown } }>;
             sceneContainer: { getBoundingClientRect(): Rect };
+            options: { globe: string; rest: string };
+            _commitContext(): void;
+            _paint(p: number): void;
+            _pose(p: number): { cy: number; r: number };
         };
-        imageService: { getImageById(id: string): { latitude: unknown; longitude: unknown } };
+        imageService: {
+            images: { id: string; width: number; height: number }[];
+            getImageById(id: string): { latitude: unknown; longitude: unknown };
+        };
     };
-    modal: { currentImageId: string };
+    modal: {
+        currentImageId: string;
+        transit: object | null;
+        open(id: string): Promise<void>;
+        onViewportChange(): void;
+    };
     GlobeMap: {
         fitDistance(width: number, height: number): number;
         zoomForDistance(distance: number, height: number, lat: number): number;
@@ -47,7 +59,10 @@ interface PageWindow {
 }
 declare const window: PageWindow;
 declare const document: {
-    getElementById(id: string): { classList: { contains(name: string): boolean } };
+    getElementById(id: string): {
+        classList: { contains(name: string): boolean };
+        getBoundingClientRect(): Rect & { bottom: number };
+    };
 };
 declare const navigator: object;
 
@@ -393,5 +408,142 @@ test.describe('on a phone', () => {
         await expectStage(page, 0);
         await expect(page.locator('#modal.active')).toBeVisible();
         expect((await reading()).id).toBe(second.id);
+    });
+
+    test('the raised globe leaves the photo its size and clears the place name', async ({
+        page,
+    }) => {
+        for (const viewport of [
+            { width: 390, height: 844 },
+            { width: 390, height: 664 },
+            { width: 320, height: 568 },
+        ]) {
+            await page.setViewportSize(viewport);
+            for (const shape of ['tall', 'wide']) {
+                const fit = await page.evaluate(async (wanted) => {
+                    const { images } = window.app.imageService;
+                    const ratio = (image: { width: number; height: number }) =>
+                        image.width / image.height;
+                    const sorted = [...images].sort((a, b) => ratio(a) - ratio(b));
+                    const [chosen] = wanted === 'tall' ? sorted : sorted.reverse();
+                    if (chosen) await window.modal.open(chosen.id);
+                    window.modal.onViewportChange();
+                    const globe = window.app.globeExplorer;
+                    const box = (id: string) => document.getElementById(id).getBoundingClientRect();
+                    const rest = box('modal-image').width;
+                    globe._commitContext();
+                    globe._paint(1);
+                    const pose = globe._pose(1);
+                    const reading = {
+                        kept: box('modal-image').width / rest,
+                        top: box('modal-image').top,
+                        clear: pose.cy - pose.r - box('modal-location').bottom,
+                    };
+                    globe._paint(0);
+                    return reading;
+                }, shape);
+                expect(fit.kept).toBeGreaterThan(viewport.height < 600 ? 0.9 : 0.97);
+                expect(fit.top).toBeGreaterThanOrEqual(0);
+                expect(fit.clear).toBeGreaterThan(8);
+            }
+        }
+    });
+
+    test('the place name brings the globe, and the photo stays open', async ({ page }) => {
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 1);
+        await page.touchscreen.tap(195, 20);
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+    });
+
+    test('the photo travels to its place on the globe and back', async ({ page }) => {
+        await page.goto('/?mock=1&globe=pin&rest=horizon');
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await swipe(page, { from: [195, 560], to: [195, 380] });
+        await expectStage(page, 2);
+        await page.waitForFunction(() => Boolean(window.app.globeExplorer.globeMap));
+
+        const print = page.locator('#globe-print');
+        const pinned = () =>
+            page.evaluate(() => {
+                const globe = window.app.globeExplorer;
+                const at = globe.globeMap.map.project([
+                    globe.place?.lng ?? 0,
+                    globe.place?.lat ?? 0,
+                ]);
+                const box = document.getElementById('globe-print').getBoundingClientRect();
+                return {
+                    size: Math.max(box.width, box.height),
+                    across: Math.abs(box.left + box.width / 2 - at.x),
+                    above: at.y - box.bottom,
+                };
+            });
+        const first = await pinned();
+        expect(first.size).toBeLessThan(120);
+        expect(first.across).toBeLessThan(1);
+        expect(first.above).toBeCloseTo(15, 0);
+
+        await page.evaluate(() => {
+            const { map } = window.app.globeExplorer.globeMap;
+            const { lng, lat } = map.getCenter();
+            map.jumpTo({ center: [lng + 25, lat - 10] });
+        });
+        const turned = await pinned();
+        expect(turned.across).toBeLessThan(1);
+        expect(turned.above).toBeCloseTo(15, 0);
+
+        await page.evaluate(() => {
+            const { map } = window.app.globeExplorer.globeMap;
+            map.jumpTo({ center: [map.getCenter().lng + 170, 0] });
+        });
+        await expect(print).toHaveClass(/is-behind/);
+
+        await page.goBack();
+        await expectStage(page, 0);
+        await expect(print).toBeHidden();
+        await expect(page.locator('#modal-image')).toHaveCSS('opacity', '1');
+        await expect(page.locator('#modal.active')).toBeVisible();
+
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 2);
+        await print.tap();
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toBeVisible();
+    });
+
+    test('a photo swipe lands a globe that is still leaving', async ({ page }) => {
+        await page.goto('/?mock=1&globe=pin');
+        await page.locator('.gallery-item').first().tap();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+        await page.locator('#modal-location').tap();
+        await expectStage(page, 2);
+        const before = await page.evaluate(() => {
+            void window.app.globeExplorer.close();
+            return window.modal.currentImageId;
+        });
+        await swipe(page, { from: [320, 300], to: [90, 300] });
+        await expect.poll(() => page.evaluate(() => window.modal.currentImageId)).not.toBe(before);
+        await expectStage(page, 0);
+        await page.waitForFunction(() => !window.modal.transit);
+        await expect(page.locator('#globe-print')).toBeHidden();
+        await expect(page.locator('#modal-image')).toHaveCSS('opacity', '1');
+    });
+
+    test('the options switch the globe in place and stay in the address', async ({ page }) => {
+        await page.locator('.gallery-item').first().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await page.getByRole('button', { name: 'options', exact: true }).tap();
+        await page.getByRole('button', { name: 'photo on globe' }).tap();
+        await page.getByRole('button', { name: 'horizon', exact: true }).tap();
+        await expect(page).toHaveURL(/globe=pin.*rest=horizon/);
+        expect(await page.evaluate(() => window.app.globeExplorer.options)).toEqual({
+            globe: 'pin',
+            rest: 'horizon',
+        });
+        await expect(page.locator('#modal.active')).toBeVisible();
     });
 });
