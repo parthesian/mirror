@@ -62,7 +62,7 @@ class Modal {
         this._photoGesture = null;
         this._pinch = null;
         this._mousePan = null;
-        this._lastPhotoTap = 0;
+        this._lastPhotoTap = -Infinity;
         
         this.imagePreloader = imagePreloader || new ImagePreloader();
         this.backStack = (typeof window !== 'undefined' ? window.overlayBackStack : null);
@@ -1104,12 +1104,12 @@ class Modal {
     takePhotoDoubleTap(gesture, dx, dy) {
         if (!gesture.onImage || gesture.multiTouch) return false;
         if (Math.hypot(dx, dy) >= 18) {
-            this._lastPhotoTap = 0;
+            this._lastPhotoTap = -Infinity;
             return false;
         }
         const now = performance.now();
         if (now - this._lastPhotoTap < 280) {
-            this._lastPhotoTap = 0;
+            this._lastPhotoTap = -Infinity;
             this._photoTapZoomAt = now;
             this.togglePhotoZoom(gesture.lastX, gesture.lastY, true);
             return true;
