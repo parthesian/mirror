@@ -435,9 +435,11 @@ body.exposure-1 .scroll-loading p {
 
 /* The frame holds still and the photo breathes inside it, so hovering a
    tile never nudges its neighbours. */
-.gallery-item:hover .gallery-item-image {
-    transform: scale(1.035);
-    will-change: transform;
+@media (hover: hover) and (pointer: fine) {
+    .gallery-item:hover .gallery-item-image {
+        transform: scale(1.035);
+        will-change: transform;
+    }
 }
 
 .gallery-item-image {
@@ -531,8 +533,10 @@ body.exposure-1 .scroll-loading p {
     }
 }
 
-.gallery-item:hover .gallery-item-image {
-    filter: grayscale(0);
+@media (hover: hover) and (pointer: fine) {
+    .gallery-item:hover .gallery-item-image {
+        filter: grayscale(0);
+    }
 }
 
 .gallery-item.flipboard-busy,
@@ -2443,8 +2447,10 @@ body.exposure-1 .btn-secondary {
     pointer-events: none;
 }
 
-.gallery-item:hover::after {
-    background: rgba(0, 0, 0, 0.05);
+@media (hover: hover) and (pointer: fine) {
+    .gallery-item:hover::after {
+        background: rgba(0, 0, 0, 0.05);
+    }
 }
 
 /* Custom Calendar Component Styles */
@@ -3179,6 +3185,20 @@ body.exposure-1 .globe-explorer { color: #000000; }
    nodes cannot fall through and open the photo underneath. */
 .control-menu:not(.collapsed) .cm-backdrop {
     pointer-events: auto;
+    touch-action: none;
+}
+
+.cm-layer-leaf .cm-node {
+    touch-action: none;
+}
+
+.control-menu.is-leaf-dragging .cm-backdrop,
+.control-menu.is-leaf-dragging .cm-layer-leaf .cm-node {
+    cursor: grabbing;
+}
+
+.control-menu.is-leaf-moving .cm-layer-leaf .cm-node {
+    transition: none;
 }
 
 .cm-rings {

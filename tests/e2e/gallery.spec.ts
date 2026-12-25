@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const pinchPhoto = (deltaY: number) => `(() => {
     const image = document.getElementById('modal-image');
@@ -415,4 +415,366 @@ test('the control menu has no globe entry', async ({ page }) => {
     await expect(page.locator('#cm-sectors .cm-node').first()).toBeVisible();
     await expect(page.locator('#cm-sectors .cm-node', { hasText: 'GLOBE' })).toHaveCount(0);
     await expect(page.locator('#cm-sectors .cm-node')).toHaveCount(4);
+});
+
+async function dispatchTouch(
+    page: Page,
+    points: ReadonlyArray<readonly [number, number]>,
+    stepDelay = 16,
+) {
+    const cdp = await page.context().newCDPSession(page);
+    const first = points[0];
+    if (!first) return;
+    await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: first[0], y: first[1], radiusX: 11, radiusY: 11, force: 1, id: 1 }],
+    });
+    for (let i = 1; i < points.length; i += 1) {
+        const pt = points[i];
+        if (!pt) continue;
+        if (stepDelay > 0) await page.waitForTimeout(stepDelay);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: pt[0], y: pt[1], radiusX: 11, radiusY: 11, force: 1, id: 1 }],
+        });
+    }
+    if (stepDelay > 0) await page.waitForTimeout(stepDelay);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('human touch taps with finger drift, long presses, edge drift, and post-scroll taps open photos crisply', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 3,
+    });
+    const page = await context.newPage();
+    await page.route(/tiles\.versatiles\.org|gibs\.earthdata\.nasa\.gov/, (route) => route.abort());
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    const firstTile = page.locator('.gallery-item').first();
+    const firstId = await firstTile.getAttribute('data-image-id');
+    const box = await firstTile.boundingBox();
+    if (!box || !firstId) throw new Error('first gallery tile missing');
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    const resetModal = async () => {
+        await page.evaluate('window.modal.isOpen ? window.modal.close() : Promise.resolve()');
+        await expect(page.locator('#modal.active')).toHaveCount(0);
+    };
+
+    const tapPatterns: ReadonlyArray<{
+        name: string;
+        points: ReadonlyArray<readonly [number, number]>;
+        stepDelay: number;
+    }> = [
+        { name: 'clean tap', points: [[cx, cy]], stepDelay: 16 },
+        {
+            name: 'left drift 16px',
+            points: [
+                [cx, cy],
+                [cx - 6, cy],
+                [cx - 12, cy],
+                [cx - 16, cy],
+            ],
+            stepDelay: 16,
+        },
+        {
+            name: 'right drift 16px',
+            points: [
+                [cx, cy],
+                [cx + 6, cy],
+                [cx + 12, cy],
+                [cx + 16, cy],
+            ],
+            stepDelay: 16,
+        },
+        {
+            name: 'diagonal drift (-16, +5)',
+            points: [
+                [cx, cy],
+                [cx - 6, cy + 2],
+                [cx - 12, cy + 4],
+                [cx - 16, cy + 5],
+            ],
+            stepDelay: 16,
+        },
+        {
+            name: 'vertical drift +12px',
+            points: [
+                [cx, cy],
+                [cx, cy + 4],
+                [cx, cy + 8],
+                [cx, cy + 12],
+            ],
+            stepDelay: 16,
+        },
+        {
+            name: 'edge tap drifting 5px into gap',
+            points: [
+                [box.x + box.width - 2, cy],
+                [box.x + box.width + 3, cy],
+            ],
+            stepDelay: 16,
+        },
+        {
+            name: 'longer press with subtle jitter',
+            points: [
+                [cx, cy],
+                [cx + 2, cy + 2],
+                [cx + 4, cy + 1],
+            ],
+            stepDelay: 110,
+        },
+    ];
+
+    for (const pattern of tapPatterns) {
+        await dispatchTouch(page, pattern.points, pattern.stepDelay);
+        await expect(page.locator('#modal.active'), pattern.name).toBeVisible();
+        expect(await page.evaluate('window.modal.currentImageId'), pattern.name).toBe(firstId);
+        expect(await page.evaluate('window.app.globeExplorer.stage'), pattern.name).toBe(0);
+        expect(await page.evaluate("'maplibregl' in window"), pattern.name).toBe(false);
+        await resetModal();
+    }
+
+    // Immediate repeated tap on a second tile right after closing the modal opens it on the first try.
+    const secondTile = page.locator('.gallery-item').nth(1);
+    const secondId = await secondTile.getAttribute('data-image-id');
+    const secondBox = await secondTile.boundingBox();
+    if (!secondBox || !secondId) throw new Error('second gallery tile missing');
+    await dispatchTouch(
+        page,
+        [
+            [secondBox.x + secondBox.width / 2, secondBox.y + secondBox.height / 2],
+            [secondBox.x + secondBox.width / 2 - 8, secondBox.y + secondBox.height / 2 + 3],
+        ],
+        16,
+    );
+    await expect(page.locator('#modal.active')).toBeVisible();
+    expect(await page.evaluate('window.modal.currentImageId')).toBe(secondId);
+    await resetModal();
+
+    // Vertical scrolling never opens a photo or raises the globe, and a tap right after scrolling opens the tapped tile.
+    await dispatchTouch(
+        page,
+        [
+            [195, 660],
+            [195, 560],
+            [195, 440],
+            [195, 320],
+            [195, 220],
+        ],
+        16,
+    );
+    await page.waitForTimeout(80);
+    expect(await page.evaluate('window.modal.isOpen')).toBe(false);
+    expect(await page.evaluate('window.app.globeExplorer.stage')).toBe(0);
+    expect(await page.evaluate("'maplibregl' in window")).toBe(false);
+    expect(await page.evaluate('window.scrollY')).toBeGreaterThan(100);
+
+    const visibleTile = (await page.evaluate(`(() => {
+        const items = [...document.querySelectorAll('.gallery-item')];
+        for (const el of items) {
+            const r = el.getBoundingClientRect();
+            if (r.top > 120 && r.bottom < 700 && r.width > 40) {
+                return { id: el.dataset.imageId, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            }
+        }
+        return null;
+    })()`)) as { id: string; x: number; y: number } | null;
+    if (!visibleTile) throw new Error('no visible tile after scroll');
+    await dispatchTouch(
+        page,
+        [
+            [visibleTile.x, visibleTile.y],
+            [visibleTile.x - 5, visibleTile.y + 4],
+        ],
+        16,
+    );
+    await expect(page.locator('#modal.active')).toBeVisible();
+    expect(await page.evaluate('window.modal.currentImageId')).toBe(visibleTile.id);
+
+    await context.close();
+});
+
+test('desktop clicks with slight pointer drift across a tile edge open the photo while drags do not', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    const first = page.locator('.gallery-item').first();
+    const firstId = await first.getAttribute('data-image-id');
+    const box = await first.boundingBox();
+    if (!box || !firstId) throw new Error('first tile missing');
+
+    // Start 2px inside the right edge and drift 5px into the tile gap.
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width + 5, box.y + box.height / 2, { steps: 2 });
+    await page.mouse.up();
+    await expect(page.locator('#modal.active')).toBeVisible();
+    expect(await page.evaluate('window.modal.currentImageId')).toBe(firstId);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal.active')).toHaveCount(0);
+
+    // An intentional 30px mouse drag does not open the modal.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    await expect(page.locator('#modal.active')).toHaveCount(0);
+});
+
+test('the radial action menu supports smooth direct ring dragging alongside arrow stepping and crisp taps', async ({
+    browser,
+}) => {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 3,
+    });
+    const page = await context.newPage();
+    await page.route(/tiles\.versatiles\.org|gibs\.earthdata\.nasa\.gov/, (route) => route.abort());
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    await page.locator('#cm-hub').tap();
+    await expect(page.locator('#cm-sectors .cm-node', { hasText: 'FILTER' })).toBeVisible();
+    await page.locator('#cm-sectors .cm-node', { hasText: 'FILTER' }).tap();
+    await page.locator('#cm-options .cm-node', { hasText: 'PLACE' }).tap();
+
+    const readLeaf = () =>
+        page.evaluate(`(() => ({
+            offset: window.controlMenu.leafOffset,
+            isOpen: window.controlMenu.isOpen,
+            filter: window.imageService.locationFilter,
+            scrollY: window.scrollY,
+            globeStage: window.app.globeExplorer.stage,
+            maplibre: 'maplibregl' in window,
+            labels: [...document.querySelectorAll('#cm-leaf .cm-node:not(.cm-node-rotate)')]
+                .map((n) => (n.querySelector('.cm-sector-label')?.textContent || '').trim())
+        }))()`) as Promise<{
+            offset: number;
+            isOpen: boolean;
+            filter: string | null;
+            scrollY: number;
+            globeStage: number;
+            maplibre: boolean;
+            labels: string[];
+        }>;
+
+    const initial = await readLeaf();
+    expect(initial.offset).toBe(0);
+    expect(initial.labels.length).toBeGreaterThan(2);
+
+    const arcPoints = (angles: number[]) =>
+        page.evaluate(
+            `((degs) => {
+                const r = window.controlMenu.geometry.ringC;
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                return degs.map((deg) => {
+                    const rad = (deg * Math.PI) / 180;
+                    return [w - r * Math.cos(rad), h - r * Math.sin(rad)];
+                });
+            })(${JSON.stringify(angles)})`,
+        ) as Promise<[number, number][]>;
+
+    // Drag along the outer ring arc (starting directly on a leaf chip) to scroll forward smoothly.
+    const forwardArc = await arcPoints([22, 32, 42, 52, 62, 70]);
+    await dispatchTouch(page, forwardArc, 20);
+    await expect.poll(async () => (await readLeaf()).offset).toBeGreaterThanOrEqual(2);
+    await page.waitForTimeout(350);
+
+    const afterForward = await readLeaf();
+    expect(afterForward.isOpen).toBe(true);
+    expect(afterForward.filter).toBe(null);
+    expect(afterForward.scrollY).toBe(0);
+    expect(afterForward.globeStage).toBe(0);
+    expect(afterForward.maplibre).toBe(false);
+    expect(afterForward.labels).not.toEqual(initial.labels);
+
+    // Drag back along the ring to scroll in reverse without accidentally tapping or closing.
+    const reverseArc = await arcPoints([68, 56, 44, 32, 20]);
+    await dispatchTouch(page, reverseArc, 20);
+    await expect.poll(async () => (await readLeaf()).offset).toBeLessThan(afterForward.offset - 1);
+    await page.waitForTimeout(350);
+
+    const afterReverse = await readLeaf();
+    expect(afterReverse.isOpen).toBe(true);
+    expect(afterReverse.filter).toBe(null);
+    expect(afterReverse.globeStage).toBe(0);
+
+    // Arrow buttons still step forward and backward crisply.
+    const offsetBeforeArrows = afterReverse.offset;
+    await page.locator('#cm-leaf .cm-node-rotate[title="More options"]').tap();
+    await expect.poll(async () => (await readLeaf()).offset).toBeGreaterThan(offsetBeforeArrows);
+    await page.waitForTimeout(350);
+    const offsetAfterNext = (await readLeaf()).offset;
+
+    await page.locator('#cm-leaf .cm-node-rotate[title="Previous options"]').tap();
+    await expect.poll(async () => (await readLeaf()).offset).toBeLessThan(offsetAfterNext);
+    await page.waitForTimeout(350);
+
+    // Drag forward again, then immediately tap a newly scrolled-in place chip to apply that filter.
+    await dispatchTouch(page, forwardArc, 20);
+    await expect.poll(async () => (await readLeaf()).offset).toBeGreaterThanOrEqual(2);
+    await page.waitForTimeout(350);
+
+    const targetChip = page.locator('#cm-leaf .cm-node:not(.cm-node-rotate)').last();
+    const targetTitle = (await targetChip.getAttribute('title')) || '';
+    await targetChip.tap();
+    await expect.poll(() => page.evaluate('window.imageService.locationFilter')).not.toBe(null);
+    const applied = (await page.evaluate('window.imageService.locationFilter')) as string;
+    expect(targetTitle.toLowerCase()).toContain(applied.toLowerCase());
+    expect(await page.evaluate('window.controlMenu.isOpen')).toBe(true);
+
+    await context.close();
+});
+
+test('desktop mouse drag on the scrollable submenu ring scrolls without triggering a chip click', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/?mock=1');
+    await expect(page.locator('.gallery-item').first()).toBeVisible();
+
+    await page.locator('#cm-hub').click();
+    await page.locator('#cm-sectors .cm-node', { hasText: 'FILTER' }).click();
+    await page.locator('#cm-options .cm-node', { hasText: 'PLACE' }).click();
+
+    const pts = (await page.evaluate(`(() => {
+        const r = window.controlMenu.geometry.ringC;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        return [24, 34, 44, 54, 64].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            return [w - r * Math.cos(rad), h - r * Math.sin(rad)];
+        });
+    })()`)) as [number, number][];
+
+    const start = pts[0];
+    if (!start) throw new Error('missing drag points');
+    await page.mouse.move(start[0], start[1]);
+    await page.mouse.down();
+    for (const pt of pts.slice(1)) {
+        await page.mouse.move(pt[0], pt[1], { steps: 3 });
+    }
+    await page.mouse.up();
+
+    await expect
+        .poll(() => page.evaluate('window.controlMenu.leafOffset'))
+        .toBeGreaterThanOrEqual(2);
+    expect(await page.evaluate('window.imageService.locationFilter')).toBe(null);
+    expect(await page.evaluate('window.controlMenu.isOpen')).toBe(true);
 });

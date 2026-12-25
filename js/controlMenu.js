@@ -82,6 +82,13 @@ class ControlMenu {
         this.filterType = 'country';
         this.leafOffset = 0;
         this.leafStep = 13;
+        this.leafSpring = null;
+        this._leafTarget = null;
+        this._leafDrag = null;
+        this._leafNodeMap = new Map();
+        this._leafPrevBtn = null;
+        this._leafNextBtn = null;
+        this._clearLeafClick = null;
         this.scale = 1;
         this.geometry = { ...CM_BASE };
 
@@ -197,11 +204,15 @@ class ControlMenu {
         }, { passive: true });
 
         // Wheel over the leaf ring rotates it through a long option list.
-        this.leafLayer.addEventListener('wheel', (event) => {
-            if (!this.leafItems || this.leafItems.length <= this.leafCapacity) return;
+        this.root.addEventListener('wheel', (event) => {
+            if (!this.canScrollLeaf()) return;
+            const { radius } = this.polarFromCorner(event.clientX, event.clientY);
+            if (!this.isLeafRingTarget(event.target, radius)) return;
             event.preventDefault();
             this.rotateLeaf(event.deltaY > 0 ? 1 : -1);
         }, { passive: false });
+
+        this.bindLeafDrag();
 
         document.addEventListener('exposureChange', () => this.renderOptions());
         document.addEventListener('viewModeChange', (event) => {
@@ -284,6 +295,7 @@ class ControlMenu {
     close({ user = false } = {}) {
         if (!user && this.isDismissLocked()) return;
         if (!this.isOpen && !this.isAnimating) return;
+        this.stopLeafMotion();
         this.clearPhase();
         this.isOpen = false;
         this.setAnimating(true);
@@ -305,6 +317,7 @@ class ControlMenu {
     }
 
     async selectSection(id) {
+        this.stopLeafMotion();
         this.section = this.section === id ? null : id;
         this.root.dataset.section = this.section || '';
         this.leafOffset = 0;
@@ -463,9 +476,13 @@ class ControlMenu {
 
     renderOptions() {
         if (!this.optionLayer) return;
+        this.stopLeafMotion();
         this.optionLayer.innerHTML = '';
         this.leafLayer.innerHTML = '';
         this.leafItems = null;
+        this._leafNodeMap.clear();
+        this._leafPrevBtn = null;
+        this._leafNextBtn = null;
 
         if (!this.isOpen || !this.section) {
             return;
@@ -541,9 +558,239 @@ class ControlMenu {
         this.renderFilterLeaf();
     }
 
+    leafMaxOffset() {
+        return Math.max(0, (this.leafItems?.length || 0) - (this.leafCapacity || 1));
+    }
+
+    canScrollLeaf() {
+        return Boolean(
+            this.isOpen
+            && this.section === 'filter'
+            && this.leafItems
+            && this.leafItems.length > (this.leafCapacity || 1)
+        );
+    }
+
+    polarFromCorner(clientX, clientY) {
+        const dx = Math.max(0, window.innerWidth - clientX);
+        const dy = Math.max(0, window.innerHeight - clientY);
+        return {
+            radius: Math.hypot(dx, dy),
+            angle: Math.atan2(dy, dx) * (180 / Math.PI)
+        };
+    }
+
+    isLeafRingTarget(target, radius) {
+        if (target?.closest?.('.cm-node-rotate')) return false;
+        if (this.leafLayer?.contains(target)) return true;
+        if (target?.classList?.contains('cm-backdrop')) {
+            const inner = (this.geometry.ringB + this.geometry.ringC) / 2;
+            return radius >= inner && radius <= this.geometry.outer + 16;
+        }
+        return false;
+    }
+
+    stopLeafMotion() {
+        this.leafSpring?.stop();
+        this.leafSpring = null;
+        this._leafTarget = null;
+        this._leafDrag?.abort();
+        this._leafDrag = null;
+        this.root?.classList.remove('is-leaf-dragging', 'is-leaf-moving');
+    }
+
+    suppressLeafClick() {
+        this._clearLeafClick?.();
+        const block = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            cleanup();
+        };
+        const cleanup = () => {
+            window.clearTimeout(timer);
+            this.root?.removeEventListener('click', block, true);
+            document.removeEventListener('pointerdown', cleanup, true);
+            document.removeEventListener('touchstart', cleanup, true);
+            if (this._clearLeafClick === cleanup) {
+                this._clearLeafClick = null;
+            }
+        };
+        this._clearLeafClick = cleanup;
+        this.root?.addEventListener('click', block, true);
+        document.addEventListener('pointerdown', cleanup, true);
+        document.addEventListener('touchstart', cleanup, true);
+        const timer = window.setTimeout(cleanup, 350);
+    }
+
+    bindLeafDrag() {
+        this.root.addEventListener('touchmove', (event) => {
+            if (this._leafDrag && event.cancelable) {
+                event.preventDefault();
+            }
+        }, { passive: false });
+
+        this.root.addEventListener('pointerdown', (event) => {
+            if (!event.isPrimary || event.button !== 0 || !this.canScrollLeaf()) return;
+            const { radius, angle: initialAngle } = this.polarFromCorner(event.clientX, event.clientY);
+            if (!this.isLeafRingTarget(event.target, radius)) return;
+
+            this.leafSpring?.stop();
+            this.leafSpring = null;
+            this._leafTarget = null;
+            this.root.classList.remove('is-leaf-moving');
+            this._leafDrag?.abort();
+
+            const listening = new AbortController();
+            const drag = {
+                id: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                startAngle: initialAngle,
+                lastAngle: initialAngle,
+                lastTime: performance.now(),
+                startOffset: this.leafOffset,
+                velocity: 0,
+                dragging: false,
+                abort: () => listening.abort()
+            };
+            this._leafDrag = drag;
+
+            const move = (moveEvent) => {
+                if (moveEvent.pointerId !== drag.id || this._leafDrag !== drag) return;
+                const { angle } = this.polarFromCorner(moveEvent.clientX, moveEvent.clientY);
+                if (!drag.dragging) {
+                    if (Math.hypot(moveEvent.clientX - drag.startX, moveEvent.clientY - drag.startY) < 8) {
+                        return;
+                    }
+                    drag.dragging = true;
+                    drag.startAngle = angle;
+                    drag.lastAngle = angle;
+                    drag.lastTime = performance.now();
+                    drag.startOffset = this.leafOffset;
+                    this.root.classList.add('is-leaf-dragging', 'is-leaf-moving');
+                    this.lockDismiss(900);
+                    this.layoutFilterLeaf();
+                    return;
+                }
+
+                const now = performance.now();
+                const dt = Math.max(8, now - drag.lastTime) / 1000;
+                const stepVel = ((angle - drag.lastAngle) / this.leafStep) / dt;
+                drag.velocity = drag.velocity * 0.35 + stepVel * 0.65;
+                drag.lastAngle = angle;
+                drag.lastTime = now;
+
+                const max = this.leafMaxOffset();
+                const raw = drag.startOffset + (angle - drag.startAngle) / this.leafStep;
+                this.leafOffset = raw < 0
+                    ? raw * 0.25
+                    : raw > max
+                        ? max + (raw - max) * 0.25
+                        : raw;
+                this.layoutFilterLeaf();
+            };
+
+            const end = (endEvent) => {
+                if (endEvent.pointerId !== drag.id || this._leafDrag !== drag) return;
+                listening.abort();
+                this._leafDrag = null;
+                this.root.classList.remove('is-leaf-dragging');
+
+                if (!drag.dragging) {
+                    const rounded = Math.max(0, Math.min(this.leafMaxOffset(), Math.round(this.leafOffset)));
+                    if (Math.abs(this.leafOffset - rounded) > 0.001) {
+                        this.animateLeafTo(rounded, 0);
+                    } else {
+                        this.root.classList.remove('is-leaf-moving');
+                    }
+                    return;
+                }
+
+                this.suppressLeafClick();
+                this.lockDismiss(400);
+                const fresh = endEvent.type === 'pointerup' && performance.now() - drag.lastTime < 90;
+                const velocity = fresh ? Math.max(-18, Math.min(18, drag.velocity)) : 0;
+                const target = Math.max(
+                    0,
+                    Math.min(this.leafMaxOffset(), Math.round(this.leafOffset + velocity * 0.14))
+                );
+                this.animateLeafTo(target, velocity);
+            };
+
+            const { signal } = listening;
+            window.addEventListener('pointermove', move, { signal, passive: true });
+            window.addEventListener('pointerup', end, { signal });
+            window.addEventListener('pointercancel', end, { signal });
+        });
+    }
+
+    animateLeafTo(target, velocity = 0) {
+        const clamped = Math.max(0, Math.min(this.leafMaxOffset(), target));
+        this.leafSpring?.stop();
+        this.leafSpring = null;
+        this._leafTarget = clamped;
+
+        if (!window.Spring || this.prefersReducedMotion()) {
+            this._leafTarget = null;
+            this.root?.classList.remove('is-leaf-moving');
+            this.leafOffset = clamped;
+            this.layoutFilterLeaf();
+            return;
+        }
+
+        this.root?.classList.add('is-leaf-moving');
+        const spring = window.Spring.run({
+            from: this.leafOffset,
+            to: clamped,
+            velocity: Math.max(-18, Math.min(18, velocity)),
+            speed: 18,
+            onFrame: (value) => {
+                this.leafOffset = value;
+                this.layoutFilterLeaf();
+            }
+        });
+        this.leafSpring = spring;
+        void spring.done.then((arrived) => {
+            if (this.leafSpring !== spring) return;
+            this.leafSpring = null;
+            this._leafTarget = null;
+            this.root?.classList.remove('is-leaf-moving');
+            if (arrived) {
+                this.leafOffset = clamped;
+                this.layoutFilterLeaf();
+            }
+        });
+    }
+
+    createFilterLeafNode(item, filters, size, radius, angle) {
+        const isActive = this.globeExplorer?._isFilterOptionActive?.(this.filterType, item)
+            ?? (filters[this.filterType] === item.value);
+        const isColorLeaf = this.filterType === 'color' && item.swatch;
+        return this.node({
+            label: isColorLeaf ? '' : this.shorten(item.label, 16),
+            sub: String(item.count),
+            size,
+            radius,
+            angle,
+            active: isActive,
+            colorFill: isColorLeaf ? item.swatch : '',
+            title: `${item.label} — ${item.count} photo${item.count === 1 ? '' : 's'}`,
+            onClick: () => {
+                if (isActive) {
+                    this.globeExplorer?.clearFilterType?.(this.filterType);
+                    return;
+                }
+                this.globeExplorer?.applyFilterOption?.(this.filterType, item);
+            }
+        });
+    }
+
     renderFilterLeaf() {
         const options = this.globeExplorer?.getFilterOptions?.(this.filterType) || [];
         this.leafItems = options;
+        this._leafNodeMap.clear();
+        this._leafPrevBtn = null;
+        this._leafNextBtn = null;
 
         if (!options.length) {
             this.leafLayer.appendChild(this.emptyLeafHint());
@@ -556,45 +803,79 @@ class ControlMenu {
         this.leafStep = Math.max(10, ((size * 1.12) / radius) * (180 / Math.PI));
         // The arc stops short of both edges so the paging handles have room
         // at the ends without clipping against the viewport.
-        const top = LEAF_TOP;
-        const bottom = LEAF_BOTTOM;
-        this.leafCapacity = Math.max(1, Math.floor((top - bottom) / this.leafStep) + 1);
-        this.leafOffset = Math.max(0, Math.min(this.leafOffset, Math.max(0, options.length - this.leafCapacity)));
-
-        const filters = this.globeExplorer?.getSelectedFilters?.() || {};
-
-        options.forEach((item, index) => {
-            const angle = top - (index - this.leafOffset) * this.leafStep;
-            if (angle < bottom - 1 || angle > top + 1) return;
-
-            const isActive = this.globeExplorer?._isFilterOptionActive?.(this.filterType, item)
-                ?? (filters[this.filterType] === item.value);
-            const isColorLeaf = this.filterType === 'color' && item.swatch;
-            const node = this.node({
-                label: isColorLeaf ? '' : this.shorten(item.label, 16),
-                sub: String(item.count),
-                size,
-                radius,
-                angle,
-                active: isActive,
-                colorFill: isColorLeaf ? item.swatch : '',
-                title: `${item.label} — ${item.count} photo${item.count === 1 ? '' : 's'}`,
-                onClick: () => {
-                    if (isActive) {
-                        this.globeExplorer?.clearFilterType?.(this.filterType);
-                        return;
-                    }
-                    this.globeExplorer?.applyFilterOption?.(this.filterType, item);
-                }
-            });
-            this.leafLayer.appendChild(node);
-        });
+        this.leafCapacity = Math.max(1, Math.floor((LEAF_TOP - LEAF_BOTTOM) / this.leafStep) + 1);
+        this.leafOffset = Math.max(0, Math.min(this.leafOffset, this.leafMaxOffset()));
 
         if (options.length > this.leafCapacity) {
             const page = Math.max(1, this.leafCapacity - 1);
-            this.leafLayer.appendChild(this.rotateHandle(-page, 87.5, this.leafOffset > 0));
-            const atEnd = this.leafOffset >= options.length - this.leafCapacity;
-            this.leafLayer.appendChild(this.rotateHandle(page, 4.5, !atEnd));
+            this._leafPrevBtn = this.rotateHandle(-page, 87.5, this.leafOffset > 0);
+            this._leafNextBtn = this.rotateHandle(page, 4.5, this.leafOffset < this.leafMaxOffset());
+            this.leafLayer.appendChild(this._leafPrevBtn);
+            this.leafLayer.appendChild(this._leafNextBtn);
+        }
+
+        this.layoutFilterLeaf();
+    }
+
+    layoutFilterLeaf() {
+        const options = this.leafItems;
+        if (!options || !options.length) return;
+
+        const size = this.geometry.nodeC;
+        const radius = this.geometry.ringC;
+        const moving = Boolean(this._leafDrag?.dragging || this.leafSpring);
+        const fade = this.leafStep * 0.75;
+        const minAngle = moving ? LEAF_BOTTOM - fade : LEAF_BOTTOM - 1;
+        const maxAngle = moving ? LEAF_TOP + fade : LEAF_TOP + 1;
+        const filters = this.globeExplorer?.getSelectedFilters?.() || {};
+
+        const wanted = new Set();
+        options.forEach((item, index) => {
+            const angle = LEAF_TOP - (index - this.leafOffset) * this.leafStep;
+            if (angle < minAngle || angle > maxAngle) return;
+
+            wanted.add(index);
+            let node = this._leafNodeMap.get(index);
+            if (!node) {
+                node = this.createFilterLeafNode(item, filters, size, radius, angle);
+                this._leafNodeMap.set(index, node);
+                this.leafLayer.insertBefore(node, this._leafPrevBtn || null);
+            } else {
+                this.place(node, radius, angle, size);
+            }
+
+            if (moving) {
+                const overTop = Math.max(0, angle - LEAF_TOP);
+                const overBottom = Math.max(0, LEAF_BOTTOM - angle);
+                const over = Math.max(overTop, overBottom);
+                const vis = over > 0 ? Math.max(0, 1 - over / fade) : 1;
+                node.style.opacity = vis < 0.999 ? String(vis) : '';
+                node.style.transform = vis < 0.999 ? `scale(${(0.78 + 0.22 * vis).toFixed(3)})` : '';
+                node.style.pointerEvents = vis < 0.5 ? 'none' : '';
+            } else {
+                node.style.opacity = '';
+                node.style.transform = '';
+                node.style.pointerEvents = '';
+            }
+        });
+
+        for (const [index, node] of this._leafNodeMap.entries()) {
+            if (!wanted.has(index)) {
+                node.remove();
+                this._leafNodeMap.delete(index);
+            }
+        }
+
+        const max = this.leafMaxOffset();
+        if (this._leafPrevBtn) {
+            const canPrev = this.leafOffset > 0.01;
+            this._leafPrevBtn.disabled = !canPrev;
+            this._leafPrevBtn.style.opacity = canPrev ? '' : '0.25';
+        }
+        if (this._leafNextBtn) {
+            const canNext = this.leafOffset < max - 0.01;
+            this._leafNextBtn.disabled = !canNext;
+            this._leafNextBtn.style.opacity = canNext ? '' : '0.25';
         }
     }
 
@@ -615,21 +896,24 @@ class ControlMenu {
         this.place(btn, this.geometry.ringC, angle, size);
         btn.addEventListener('click', (event) => {
             event.stopPropagation();
+            this.lockDismiss(900);
             this.rotateLeaf(delta);
         });
         return btn;
     }
 
     rotateLeaf(delta) {
-        const total = this.leafItems?.length || 0;
-        const max = Math.max(0, total - (this.leafCapacity || 1));
-        const next = Math.max(0, Math.min(max, this.leafOffset + delta));
-        if (next === this.leafOffset) return;
-        this.leafOffset = next;
-        this.renderFilterLeafOnly();
+        const max = this.leafMaxOffset();
+        const base = this.leafSpring && this._leafTarget !== null
+            ? this._leafTarget
+            : Math.round(this.leafOffset);
+        const next = Math.max(0, Math.min(max, base + delta));
+        if (next === base && !this.leafSpring && Math.abs(this.leafOffset - base) < 0.001) return;
+        this.animateLeafTo(next, 0);
     }
 
     renderFilterLeafOnly() {
+        this.stopLeafMotion();
         this.leafLayer.innerHTML = '';
         this.renderFilterLeaf();
     }
