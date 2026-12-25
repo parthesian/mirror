@@ -16,7 +16,6 @@ class GlobeExplorer {
         this.pickConfirmCopy = document.getElementById('globe-pick-confirm-copy');
         this.pickConfirmApply = document.getElementById('globe-pick-confirm-apply');
         this.pickConfirmCancel = document.getElementById('globe-pick-confirm-cancel');
-        this.openBtn = document.getElementById('globe-btn'); // optional; CONTROL menu opens the globe now
         this.closeBtn = document.getElementById('globe-explorer-close');
         this.rotateToggleBtn = document.getElementById('globe-rotate-toggle');
         this.filterPanel = document.getElementById('country-filter-panel');
@@ -64,7 +63,6 @@ class GlobeExplorer {
 
         this._bindEvents();
         this._setFilterPanelExpanded(false);
-        this._bindPrefetchIntent();
         this._warmup();
     }
 
@@ -324,7 +322,7 @@ class GlobeExplorer {
     async _createGlobe() {
         const boundaries = await window.countryBoundaries.ensureLoaded();
         const globe = await window.GlobeMap.create(this.sceneContainer, {
-            image: window.threeLoader.loadEarthImage(),
+            image: window.earthImage.load(),
             countries: boundaries.lines,
             onTap: (tap) => this._onGlobeTap(tap),
             onHover: (point) => this._onGlobeHover(point),
@@ -431,7 +429,6 @@ class GlobeExplorer {
     // ── event wiring ──
 
     _bindEvents() {
-        this.openBtn?.addEventListener('click', () => this.open());
         this.closeBtn?.addEventListener('click', () => this.close());
         this.pickConfirmApply?.addEventListener('click', (event) => {
             event.preventDefault();
@@ -607,12 +604,7 @@ class GlobeExplorer {
     prefetch() {
         this._prefetchGeo();
         window.countryBoundaries?.ensureLoaded();
-        window.threeLoader?.prefetchEarthImage();
-    }
-
-    _bindPrefetchIntent() {
-        this.openBtn?.addEventListener('pointerenter', () => this.prefetch());
-        this.openBtn?.addEventListener('focus', () => this.prefetch());
+        window.earthImage?.prefetch();
     }
 
     _prefetchGeo() {
@@ -623,8 +615,7 @@ class GlobeExplorer {
 
     _warmup() {
         // Idle warmup must not race first-viewport thumbnails, and fetches
-        // only the filter data. Opening the CONTROL menu adds borders and
-        // the earth photo.
+        // only the filter data. GlobeHorizon decides when the rest loads.
         const start = () => this._prefetchGeo();
         if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(start, { timeout: 3500 });

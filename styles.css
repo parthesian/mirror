@@ -595,14 +595,8 @@ body.exposure-1 .scroll-loading p {
     }
 
     .globe-explorer,
-    .globe-explorer-scene,
     .globe-pick-confirm {
         transition: none;
-    }
-
-    .globe-explorer.is-exiting .globe-explorer-scene {
-        transform: none;
-        filter: grayscale(1) contrast(1.05) brightness(0.9);
     }
 
     .cm-hub,
@@ -2338,10 +2332,6 @@ body.exposure-1 .btn-secondary {
         --pop-label-track: 0.2em;
     }
 
-    .modal-globe-frame {
-        --pop-globe-size: clamp(74px, 24vw, 112px);
-        margin-right: 0.5rem;
-    }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -2364,7 +2354,6 @@ body.exposure-1 .btn-secondary {
         --pop-title-size: clamp(1.2rem, 4.4vh, 1.55rem);
         --pop-label-size: clamp(0.58rem, 1.9vh, 0.68rem);
         --pop-label-track: 0.16em;
-        --pop-globe-size: clamp(78px, 26vh, 114px);
     }
 
     .modal-details {
@@ -2457,26 +2446,6 @@ body.exposure-1 .btn-secondary {
 
 .gallery-item:hover::after {
     background: rgba(0, 0, 0, 0.05);
-}
-
-.globe-container {
-    width: 160px;
-    height: 160px;
-    border-radius: 50%;
-    overflow: hidden;
-    position: relative;
-}
-
-#modal-globe:not(.hidden) {
-    cursor: pointer;
-}
-
-.globe-container canvas {
-    display: block;
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover;
-    filter: grayscale(1) contrast(1.05) brightness(0.9);
 }
 
 /* Custom Calendar Component Styles */
@@ -2910,10 +2879,9 @@ body.exposure-1 { --leak-opacity: 0.35; }
     transition:
         opacity var(--dur-mid) var(--ease),
         visibility 0s linear var(--dur-mid);
-    background: rgba(168, 168, 168, 0.98);
 }
 
-.globe-explorer::before {
+.globe-room::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -3113,12 +3081,6 @@ body.exposure-1 { --leak-opacity: 0.35; }
     pointer-events: none;
 }
 
-.globe-explorer.is-exiting .globe-explorer-scene {
-    transform: scale(0.94);
-    opacity: 0;
-    filter: grayscale(1) contrast(1.05) brightness(0.9) blur(6px);
-}
-
 .globe-explorer.is-exiting .globe-pick-confirm,
 .globe-explorer.is-exiting .globe-intersect-picker,
 .globe-explorer.is-exiting .globe-explorer-toolbar {
@@ -3133,9 +3095,6 @@ body.exposure-1 { --leak-opacity: 0.35; }
     overflow: hidden;
     position: relative;
     min-width: 0;
-    transition: transform var(--dur-slow) var(--ease),
-                opacity var(--dur-slow) var(--ease),
-                filter var(--dur-slow) var(--ease);
 }
 
 .globe-explorer-scene canvas {
@@ -3169,9 +3128,9 @@ body.exposure-1 { --leak-opacity: 0.35; }
     text-transform: lowercase;
 }
 
-body.exposure--1 .globe-explorer { background: rgba(0, 0, 0, 0.98); color: #ffffff; }
-body.exposure-0  .globe-explorer { background: rgba(168, 168, 168, 0.98); color: #333333; }
-body.exposure-1  .globe-explorer { background: rgba(255, 255, 255, 0.98); color: #000000; }
+body.exposure--1 .globe-explorer { color: #ffffff; }
+body.exposure-0 .globe-explorer { color: #333333; }
+body.exposure-1 .globe-explorer { color: #000000; }
 
 /* ============================================
    CONTROL menu — quarter circle anchored to the bottom-right corner.
@@ -3673,13 +3632,6 @@ body.exposure-0 .timeline-sidebar.timeline-popout .timeline-month.active {
 @media (max-width: 768px) {
     .globe-explorer-content {
         flex-direction: column;
-    }
-
-    .globe-explorer-scene {
-        flex: 1;
-        min-height: 50vh;
-        min-width: 0;
-        margin: 0 1.45rem;
     }
 
     .globe-explorer-toolbar {

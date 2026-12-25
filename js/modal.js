@@ -2,7 +2,7 @@
  * Modal - Handles the fullscreen image modal and navigation
  */
 class Modal {
-    constructor(imageService, imagePreloader, globeService) {
+    constructor(imageService, imagePreloader) {
         this.imageService = imageService;
         
         // View modal elements
@@ -18,10 +18,7 @@ class Modal {
         this.modalCameraName = document.getElementById('modal-camera-name');
         this.modalFilmRow = document.getElementById('modal-film-row');
         this.modalFilmName = document.getElementById('modal-film-name');
-        this.globeContainer = document.getElementById('modal-globe');
         this.modalDetails = this.modal?.querySelector('.modal-details');
-        this.modalMetadata = this.modal?.querySelector('.modal-metadata');
-        this.modalGlobeFrame = this.modal?.querySelector('.modal-globe-frame');
         this.modalContent = this.modal?.querySelector('.modal-content');
         this.modalImageContainer = this.modal?.querySelector('.modal-image-container');
         
@@ -67,9 +64,6 @@ class Modal {
         this._mousePan = null;
         this._lastPhotoTap = 0;
         
-        // Globe integration — share the gallery preload instance so the
-        // hidden warmup actually transfers into the modal.
-        this.globeService = globeService || new GlobeService();
         this.imagePreloader = imagePreloader || new ImagePreloader();
         this.backStack = (typeof window !== 'undefined' ? window.overlayBackStack : null);
         
@@ -95,11 +89,6 @@ class Modal {
             if (!this.isOpen) return;
             if (this.isKeepOpenTarget(e.target)) return;
             this.close();
-        });
-
-        this.globeContainer?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            void this.openCurrentImageInGlobeExplorer();
         });
 
         window.addEventListener('resize', () => {
@@ -147,7 +136,7 @@ class Modal {
                 return;
             }
             
-            if (!this.isOpen) return;
+            if (!this.isOpen || this.modal.inert) return;
 
             switch (e.key) {
                 case 'Escape':
@@ -240,22 +229,17 @@ class Modal {
         this.currentImageId = null;
         this.isNavigating = false;
         this.clearPhotoPlacement();
-        this.hideModalGlobe();
         this.clearPhotoMotion();
         this._photoToken += 1;
         this.setPhotoSource(Modal.BLANK_SRC, 'placeholder');
     }
 
     /**
-     * The photo and its globe stay interactive. Everything else — metadata,
-     * padding, the dimmed field — dismisses the overlay.
+     * The photo stays interactive. Everything else — metadata, padding, the
+     * dimmed field — dismisses the overlay.
      */
     isKeepOpenTarget(target) {
-        if (!target || !target.closest) return false;
-        return Boolean(
-            target.closest('#modal-image') ||
-            target.closest('#modal-globe')
-        );
+        return Boolean(target?.closest?.('#modal-image'));
     }
 
     /**
@@ -383,54 +367,14 @@ class Modal {
         Modal.fillFact(this.modalFilmRow, this.modalFilmName, String(image.film || '').trim());
 
         this.modalDetails?.classList.remove('is-pending');
-        this.syncModalGlobeSize();
-        // List rows carry no coordinates, so the previous photo's globe must not linger.
-        if (image.detailLoaded) {
-            this.updateGlobe({
-                latitude: image.latitude,
-                longitude: image.longitude,
-                country: image.country,
-                location: image.location
-            });
-        } else {
-            this.hideModalGlobe();
-        }
     }
 
     isVerticalModal() {
         return Boolean(window.matchMedia?.('(max-width: 768px) and (orientation: portrait)')?.matches);
     }
 
-    static computePortraitGlobeLayout({ metaHeight, titleGap, viewportWidth }) {
-        const maxSize = Math.round(Math.min(116, Math.max(96, viewportWidth * 0.27)));
-        const minSize = Math.round(Math.min(82, Math.max(72, viewportWidth * 0.19)));
-        if (!(metaHeight > 0)) {
-            return { size: minSize, marginBlock: 0 };
-        }
-        const size = Math.round(Math.min(maxSize, Math.max(minSize, metaHeight + 22)));
-        const overhang = Math.max(0, (size - metaHeight) / 2);
-        const pull = Math.min(overhang, Math.max(0, titleGap - 6));
-        return { size, marginBlock: -Math.round(pull) };
-    }
-
     prefersReducedMotion() {
         return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-    }
-
-    globeIsShowing() {
-        return Boolean(
-            this.globeContainer
-            && !this.globeContainer.classList.contains('hidden')
-            && this.globeContainer.firstChild
-        );
-    }
-
-    hideModalGlobe() {
-        if (!this.globeContainer) {
-            return;
-        }
-        this.globeService?.pause?.(this.globeContainer);
-        this.globeContainer.classList.add('hidden');
     }
 
     onViewportChange() {
@@ -442,7 +386,6 @@ class Modal {
         if (image) {
             this.applyPhotoPlacement(image);
         }
-        this.syncModalGlobeSize();
         this.reclampPhotoZoom();
     }
 
@@ -695,88 +638,6 @@ class Modal {
         }
 
         return this.peekAdjacentImage(imageId, direction);
-    }
-
-    /**
-     * CSS sizes the frame. GlobeService pins a pixel height on a container
-     * without an inline one, so the globe keeps an explicit 100%.
-     */
-    syncModalGlobeSize() {
-        const frame = this.modalGlobeFrame;
-        if (frame) {
-            if (this.isVerticalModal() && this.modalMetadata && this.modalDetails) {
-                const metaHeight = this.modalMetadata.getBoundingClientRect().height;
-                const titleGap = parseFloat(getComputedStyle(this.modalDetails).rowGap) || 22;
-                const { size, marginBlock } = Modal.computePortraitGlobeLayout({
-                    metaHeight,
-                    titleGap,
-                    viewportWidth: window.innerWidth
-                });
-                frame.style.setProperty('--pop-globe-size', `${size}px`);
-                frame.style.marginBlock = `${marginBlock}px`;
-            } else {
-                frame.style.removeProperty('--pop-globe-size');
-                frame.style.marginBlock = '';
-            }
-        }
-        const globe = this.globeContainer;
-        if (!globe || globe.classList.contains('hidden')) {
-            return;
-        }
-        globe.style.width = '100%';
-        globe.style.height = '100%';
-        this.globeService?.instances?.get(globe)?.onResize?.();
-    }
-
-    /**
-     * Update globe display under modal description
-     */
-    async updateGlobe(locationOrOptions) {
-        try {
-            if (!this.globeService || !this.globeContainer) return;
-
-            const keepVisible = this.globeIsShowing();
-            if (!keepVisible) {
-                this.globeContainer.classList.add('hidden');
-            }
-            this.globeContainer.removeAttribute('title');
-
-            if (this.globeService.instances.has(this.globeContainer)) {
-                await this.globeService.createOrUpdate(this.globeContainer, locationOrOptions);
-            } else {
-                await this.globeService.transferOrCreate(this.globeContainer, locationOrOptions);
-            }
-            
-            // If unsupported or failed, container will likely be empty; keep hidden
-            if (!this.globeContainer.firstChild) {
-                this.hideModalGlobe();
-            } else {
-                this.globeContainer.setAttribute('title', 'Open globe explorer at this location');
-                this.syncModalGlobeSize();
-            }
-        } catch (e) {
-            console.warn('Modal.updateGlobe error:', e);
-            if (this.globeService && this.globeContainer) {
-                this.globeService.destroy(this.globeContainer);
-                this.hideModalGlobe();
-            }
-        }
-    }
-
-    async openCurrentImageInGlobeExplorer() {
-        if (!this.currentImageId) return;
-        const image = this.imageService.getImageById(this.currentImageId);
-        if (!image || !window.app?.globeExplorer) return;
-
-        await window.app.globeExplorer.open({
-            id: image.id,
-            latitude: image.latitude,
-            longitude: image.longitude,
-            country: image.country,
-            state: image.state,
-            location: image.location
-        });
-        this.close();
     }
 
     /**
@@ -1235,13 +1096,13 @@ class Modal {
     }
 
     /**
-     * @param {{ onImage?: boolean, multiTouch?: boolean, onGlobe?: boolean, lastX: number, lastY: number }} gesture
+     * @param {{ onImage?: boolean, multiTouch?: boolean, lastX: number, lastY: number }} gesture
      * @param {number} dx
      * @param {number} dy
      * @returns {boolean}
      */
     takePhotoDoubleTap(gesture, dx, dy) {
-        if (!gesture.onImage || gesture.multiTouch || gesture.onGlobe) return false;
+        if (!gesture.onImage || gesture.multiTouch) return false;
         if (Math.hypot(dx, dy) >= 18) {
             this._lastPhotoTap = 0;
             return false;
@@ -1436,7 +1297,7 @@ class Modal {
 
     trackPhotoDrag(gesture, x, y) {
         const image = this.modalImage;
-        if (!image || !gesture?.onImage || gesture.onGlobe) return;
+        if (!image || !gesture?.onImage) return;
         if (gesture.multiTouch) {
             gesture.axis = 'cancelled';
             return;
@@ -1509,6 +1370,10 @@ class Modal {
         window.setTimeout(done, 280);
     }
 
+    get gestureSurface() {
+        return this.modalContent || this.modal;
+    }
+
     /**
      * One tracker for swipe-to-navigate and pull-to-dismiss. A gesture runs
      * from the first finger down until the last finger lifts, so the stray
@@ -1517,7 +1382,7 @@ class Modal {
      * a zoomed photo are cancelled on the image itself.
      */
     addSwipeSupport() {
-        const surface = this.modalContent || this.modal;
+        const surface = this.gestureSurface;
         if (!surface) return;
 
         let gesture = null;
@@ -1549,7 +1414,6 @@ class Modal {
                 multiTouch: e.touches.length > 1,
                 zoomed: Modal.isPageZoomed() || this.isPhotoZoomed(),
                 onImage: Boolean(e.target.closest?.('#modal-image')),
-                onGlobe: Boolean(e.target.closest?.('#modal-globe')),
                 startScroll: surface.scrollTop || 0
             };
             this._photoGesture = gesture;
@@ -1593,24 +1457,16 @@ class Modal {
             const dy = (touch ? touch.clientY : g.lastY) - g.startY;
             if (this.takePhotoDoubleTap(g, dx, dy)) return;
 
-            const action = Modal.classifyTouchGesture({
+            this.settleGesture(g, Modal.classifyTouchGesture({
                 dx,
                 dy,
                 duration: performance.now() - g.startTime,
                 multiTouch: g.multiTouch,
                 zoomed: g.zoomed || Modal.isPageZoomed() || this.isPhotoZoomed(),
                 onImage: g.onImage,
-                onGlobe: g.onGlobe,
                 atTop: g.startScroll <= 1 && (surface.scrollTop || 0) <= 1,
                 viewportWidth: window.innerWidth
-            });
-
-            if (action === 'next') this.showNextImage();
-            else if (action === 'previous') this.showPreviousImage();
-            else if (action === 'dismiss') {
-                this.releasePhotoDrag(false);
-                this.close();
-            } else this.releasePhotoDrag(true);
+            }));
         };
 
         surface.addEventListener('touchend', (e) => finish(e, false), { passive: true });
@@ -1626,6 +1482,19 @@ class Modal {
     }
 
     /**
+     * @param {object} _gesture
+     * @param {'next' | 'previous' | 'dismiss' | null} action
+     */
+    settleGesture(_gesture, action) {
+        if (action === 'next') this.showNextImage();
+        else if (action === 'previous') this.showPreviousImage();
+        else if (action === 'dismiss') {
+            this.releasePhotoDrag(false);
+            this.close();
+        } else this.releasePhotoDrag(true);
+    }
+
+    /**
      * Decide what a finished single-finger gesture meant. Pinches, pans on a
      * zoomed page, and diagonal drags return null so the photo stays put.
      * Swipes count as either a quick flick or a deliberate drag across a
@@ -1638,11 +1507,10 @@ class Modal {
         multiTouch = false,
         zoomed = false,
         onImage = false,
-        onGlobe = false,
         atTop = false,
         viewportWidth = 390
     } = {}) {
-        if (multiTouch || zoomed || onGlobe) {
+        if (multiTouch || zoomed) {
             return null;
         }
 

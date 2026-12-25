@@ -56,9 +56,10 @@
 
     /**
      * Camera distance that keeps the radius-1 globe inside the viewport with
-     * a little air on the short side. Portrait phones need it farther back.
+     * a little air on the short side. Portrait phones need it farther back,
+     * and take less air, since the controls sit above and below the disc.
      */
-    function fitDistance(width, height, fovDeg = FOV, pad = 1.28) {
+    function fitDistance(width, height, fovDeg = FOV, pad = width < height ? 1.08 : 1.28) {
         const aspect = Math.max(1, Number(width) || 1) / Math.max(1, Number(height) || 1);
         const halfMin = Math.min(1, aspect) * Math.tan(((Number(fovDeg) || FOV) * Math.PI) / 360);
         return Math.min(8, Math.max(2.6, (Number(pad) || 1.28) / Math.max(halfMin, 0.001)));
@@ -101,7 +102,7 @@
             this.saveData = saveData();
             this.spin = { enabled: true, pressed: false, lastInteraction: 0, rampStart: 0, frame: 0, last: 0 };
             this.hoverSlot = 'a';
-            const { width, height } = container.getBoundingClientRect();
+            const { clientWidth: width, clientHeight: height } = container;
             const center = { lng: 10, lat: 22 };
             this.map = new maplibregl.Map({
                 container,
@@ -154,7 +155,7 @@
         /** Each open re-fits the zoom; the old explorer let you back off to 8 radii. */
         fit(center = this.map.getCenter()) {
             this.map.resize();
-            const { width, height } = this.container.getBoundingClientRect();
+            const { clientWidth: width, clientHeight: height } = this.container;
             const distance = fitDistance(width, height);
             this.map.setMinZoom(zoomForDistance(Math.max(MAX_DISTANCE, distance + 0.35), height, 0));
             this.map.jumpTo({ center, zoom: zoomForDistance(distance, height, center.lat) });
@@ -163,6 +164,55 @@
         /** Centre a place at the fit zoom, at any latitude. */
         focus(lng, lat) {
             this.fit({ lng, lat });
+        }
+
+        /**
+         * Roll to a place at the fit distance, the short way round. The zoom
+         * is interpolated without its latitude term, so the disc keeps its size.
+         * Resolves false when a finger or a later turn takes over.
+         */
+        turnTo({ lng, lat }, duration = 0) {
+            this._stopTurn();
+            const { clientWidth: width, clientHeight: height } = this.container;
+            const start = this.map.getCenter();
+            const flat = (degrees) => Math.log2(Math.cos((degrees * Math.PI) / 180));
+            const from = this.map.getZoom() - flat(start.lat);
+            const to = zoomForDistance(fitDistance(width, height), height, 0);
+            const across = ((((lng - start.lng) % 360) + 540) % 360) - 180;
+            const place = (t) => {
+                const latitude = start.lat + (lat - start.lat) * t;
+                this.map.jumpTo({
+                    center: [start.lng + across * t, latitude],
+                    zoom: from + (to - from) * t + flat(latitude)
+                });
+            };
+            if (duration <= 0) {
+                place(1);
+                return Promise.resolve(true);
+            }
+            return new Promise((resolve) => {
+                const turn = { frame: 0, resolve };
+                const began = performance.now();
+                const step = (now) => {
+                    const t = Math.min(1, Math.max(0, now - began) / duration);
+                    place(1 - (1 - t) ** 3);
+                    if (t < 1) {
+                        turn.frame = requestAnimationFrame(step);
+                        return;
+                    }
+                    this.turn = null;
+                    resolve(true);
+                };
+                turn.frame = requestAnimationFrame(step);
+                this.turn = turn;
+            });
+        }
+
+        _stopTurn() {
+            if (!this.turn) return;
+            cancelAnimationFrame(this.turn.frame);
+            this.turn.resolve(false);
+            this.turn = null;
         }
 
         setPlaces(places) {
@@ -356,6 +406,7 @@
         /** A drag stops the idle spin for good; zooming only pauses it. */
         _userMoved(dragged = false) {
             this.spin.lastInteraction = performance.now();
+            this._stopTurn();
             if (dragged && this.spin.enabled) this.setSpin(false);
         }
     }

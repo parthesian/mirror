@@ -1,0 +1,509 @@
+/* Globe prototype: photo frames, the globe that waits off screen, and the
+   style picker. Loads after styles.css. */
+
+/* ── photo viewer ── */
+
+.modal {
+    --viewer-foot: 2.6rem;
+}
+
+body:has(#style-picker) .modal {
+    --viewer-foot: 4.6rem;
+}
+
+#modal-image {
+    touch-action: none;
+    transition: none;
+}
+
+.modal {
+    touch-action: none;
+}
+
+.modal-content {
+    touch-action: none;
+    transform-origin: 50% 0;
+}
+
+.modal.is-raised .modal-content {
+    overflow: visible;
+}
+
+.modal.is-pulled {
+    transition: none;
+}
+
+.modal.is-in-transit #modal-image {
+    opacity: 0;
+}
+
+.modal-content:has(#modal-image.is-zoomed) .modal-info {
+    z-index: 0;
+}
+
+.modal-facts .pop-facts {
+    width: 100%;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+    .modal-content {
+        padding-bottom: calc(var(--viewer-foot) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal-image-container {
+        flex-shrink: 0;
+    }
+
+    .modal-content .modal-info {
+        justify-content: flex-start;
+        min-height: 9.75rem;
+        padding: 1.6rem 0 0;
+    }
+
+    .modal-content.modal-photo-placed .modal-info {
+        width: min(100%, max(var(--modal-photo-w, 100%), 18.5rem));
+    }
+
+    .modal-details {
+        gap: 0.95rem;
+    }
+
+    .modal-facts .pop-facts {
+        grid-template-columns: auto auto;
+        justify-content: space-between;
+        gap: 0.4rem 1.5rem;
+        --pop-label-track: 0.14em;
+    }
+
+    #modal-country-row,
+    #modal-date-row {
+        grid-column: 1;
+    }
+
+    #modal-camera-row,
+    #modal-film-row {
+        grid-column: 2;
+        text-align: right;
+    }
+
+    #modal-country-row { grid-row: 1; }
+    #modal-date-row { grid-row: 2; }
+    #modal-camera-row { grid-row: 1; }
+    #modal-film-row { grid-row: 2; }
+
+    #modal-country-row.hidden ~ #modal-date-row { grid-row: 1; }
+}
+
+@media (max-width: 768px) and (orientation: portrait) and (max-height: 700px) {
+    .modal {
+        --viewer-foot: 2.2rem;
+        --pop-title-size: 1.45rem;
+    }
+
+    body:has(#style-picker) .modal {
+        --viewer-foot: 4.1rem;
+    }
+
+    .modal-content .modal-info {
+        min-height: 7.6rem;
+        padding-top: 1.1rem;
+    }
+
+    .modal-details {
+        gap: 0.65rem;
+    }
+}
+
+/* Long place names take a second line here, and it needs its own room. */
+@media (max-width: 350px) and (orientation: portrait) {
+    .modal-content .modal-info {
+        min-height: 9.25rem;
+    }
+}
+
+/* The caption holds its column, so neither it nor the globe under it moves
+   when a tall photo follows a wide one. */
+@media (min-width: 769px), (orientation: landscape) {
+    .modal-image-container {
+        flex: 1 1 0;
+    }
+}
+
+/* ── frames in transit ── */
+
+.frame-deck {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: none;
+    pointer-events: none;
+}
+
+.is-in-transit .frame-deck {
+    display: block;
+}
+
+.frame {
+    position: absolute;
+    box-shadow: var(--photo-shadow);
+    will-change: transform, opacity;
+}
+
+.frame.is-entering,
+.is-stacked .frame.is-leaving {
+    z-index: 1;
+}
+
+.is-stacked .frame.is-entering {
+    z-index: 0;
+}
+
+.frame.is-blank {
+    box-shadow: none;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.frame-veil {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    opacity: 0;
+    will-change: opacity;
+}
+
+[data-photo-style="print"] .frame-veil {
+    background: #000;
+}
+
+[data-photo-style="develop"] .frame-veil {
+    background: #f4f2ee;
+}
+
+body.exposure-0 [data-photo-style="develop"] .frame-veil {
+    background: #dedcd8;
+}
+
+body.exposure--1 [data-photo-style="develop"] .frame-veil {
+    background: #a99c8e;
+}
+
+/* Blurred small and scaled up, so the blur costs a sixteenth of its size. */
+[data-photo-style="focus"] .frame-veil::before {
+    content: '';
+    position: absolute;
+    left: 37.5%;
+    top: 37.5%;
+    width: 25%;
+    height: 25%;
+    background: var(--frame-photo) center / 100% 100%;
+    filter: blur(3px);
+    transform: scale(4.5);
+}
+
+/* ── the globe ── */
+
+.globe-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.globe-stage[data-context="photo"],
+.globe-stage.is-raised {
+    z-index: 1001;
+}
+
+.globe-room {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: var(--bg);
+}
+
+.globe-tuck {
+    position: absolute;
+    inset: 0;
+    transition: translate 260ms var(--ease);
+}
+
+.is-tucked .globe-tuck {
+    translate: 24px 0;
+}
+
+.is-tucked[data-context="photo"] .globe-tuck,
+body:has(#modal-image.is-zoomed) [data-context="photo"][data-stage="0"] .globe-tuck {
+    translate: 0 24px;
+}
+
+@media (hover: hover) {
+    .globe-stage[data-stage="0"]:has(.globe-lip:hover) .globe-tuck {
+        translate: -9px 0;
+    }
+
+    .globe-stage[data-stage="0"][data-context="photo"]:has(.globe-lip:hover) .globe-tuck {
+        translate: 0 -9px;
+    }
+}
+
+.globe-body {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+}
+
+/* Stands in for the planet until its pixels arrive, at the same size. */
+.globe-body::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--disc);
+    height: var(--disc);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 42% 34%, #5a5b5d, #303133 58%, #1d1e20);
+    transition: opacity 320ms var(--ease);
+}
+
+.is-ready .globe-body::before {
+    opacity: 0;
+}
+
+/* The extra class outranks MapLibre's own stylesheet, which loads later. */
+.globe-body > .globe-explorer-scene {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 320ms var(--ease);
+}
+
+.is-ready .globe-body > .globe-explorer-scene {
+    opacity: 1;
+}
+
+.globe-stage[data-stage="2"] .globe-explorer-scene {
+    pointer-events: auto;
+}
+
+.globe-stage:not([data-stage="2"]) .maplibregl-ctrl-attrib {
+    display: none;
+}
+
+/* A viewfinder's focus frame. It stays put, and the globe turns beneath it. */
+.globe-reticle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    color: #fff;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.globe-focus {
+    position: absolute;
+    left: -17px;
+    top: -17px;
+    width: 34px;
+    height: 34px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+    transition: scale 260ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 200ms var(--ease);
+}
+
+.is-turning .globe-focus {
+    scale: 1.45;
+    opacity: 0.5;
+}
+
+.globe-place {
+    position: absolute;
+    top: 26px;
+    left: 0;
+    width: max-content;
+    max-width: 11rem;
+    transform: translateX(-50%);
+    font-family: var(--font-label);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+    text-align: center;
+    text-transform: uppercase;
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.7);
+}
+
+.is-exploring .globe-focus,
+.is-exploring .globe-place {
+    visibility: hidden;
+}
+
+.globe-lip {
+    position: absolute;
+    width: 9rem;
+    height: 2.1rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    transform: translate(-50%, -100%);
+    pointer-events: auto;
+    touch-action: none;
+    cursor: pointer;
+}
+
+[data-context="gallery"] .globe-lip {
+    width: 1.1rem;
+    height: 9rem;
+    transform: translate(-100%, -50%);
+}
+
+.globe-stage:not([data-stage="0"]) .globe-lip {
+    visibility: hidden;
+}
+
+.globe-lip:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -3px;
+}
+
+/* ── full screen ── */
+
+.globe-explorer {
+    z-index: 1002;
+    pointer-events: none;
+}
+
+.globe-explorer > .globe-explorer-content > .globe-intersect-picker {
+    pointer-events: auto;
+}
+
+/* The edge the globe came over: the top of a photo, the left of the gallery. */
+.globe-grip {
+    position: absolute;
+    z-index: 1002;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+}
+
+.globe-grip:active {
+    cursor: grabbing;
+}
+
+.globe-grip::before {
+    content: '';
+    border-radius: 3px;
+    background: currentColor;
+    opacity: 0.32;
+}
+
+.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip {
+    top: env(safe-area-inset-top, 0px);
+    left: calc(50% - 4rem);
+    width: 8rem;
+    height: 2.75rem;
+}
+
+.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip::before {
+    width: 2.4rem;
+    height: 4px;
+}
+
+.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip {
+    left: 0;
+    top: calc(50% - 4rem);
+    width: 2.25rem;
+    height: 8rem;
+}
+
+.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip::before {
+    width: 4px;
+    height: 2.4rem;
+}
+
+.main-content,
+.header {
+    touch-action: pan-y pinch-zoom;
+}
+
+/* ── style picker ── */
+
+.style-picker {
+    position: fixed;
+    left: 50%;
+    bottom: calc(1.9rem + env(safe-area-inset-bottom, 0px));
+    z-index: 1000;
+    display: none;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    padding: 0 0.3rem;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    transition: opacity var(--dur-fast) var(--ease);
+}
+
+.modal.active ~ .style-picker {
+    display: flex;
+}
+
+.modal.is-raised ~ .style-picker {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.style-picker button {
+    min-height: 32px;
+    padding: 0 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: var(--font-label);
+    font-size: 0.74rem;
+    opacity: 0.55;
+    cursor: pointer;
+}
+
+.style-picker button[aria-pressed="true"] {
+    opacity: 1;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.style-picker button:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -4px;
+    border-radius: 999px;
+}
+
+@media not all and (max-width: 768px) and (orientation: portrait) {
+    .style-picker {
+        left: auto;
+        right: max(1rem, env(safe-area-inset-right, 0px));
+        top: 0.7rem;
+        bottom: auto;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .globe-tuck,
+    .globe-focus,
+    .globe-reticle,
+    .globe-body::before,
+    .globe-body > .globe-explorer-scene {
+        transition: none;
+    }
+}
