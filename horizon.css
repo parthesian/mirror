@@ -253,7 +253,7 @@ body.exposure--1 .frame-veil {
     border-radius: 50%;
     transform: translate(-50%, -50%);
     background: radial-gradient(circle at 42% 34%, #5a5b5d, #303133 58%, #1d1e20);
-    transition: opacity 320ms var(--ease);
+    transition: opacity 160ms var(--ease);
 }
 
 .is-ready .globe-body::before {
@@ -279,7 +279,7 @@ body.exposure--1 .frame-veil {
     position: absolute;
     inset: 0;
     opacity: 0;
-    transition: opacity 320ms var(--ease);
+    transition: opacity 160ms var(--ease);
 }
 
 .is-ready .globe-body > .globe-explorer-scene {

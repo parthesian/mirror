@@ -20,15 +20,20 @@ interface PageMap {
     getLayer(id: string): unknown;
     getContainer(): { getBoundingClientRect(): Rect };
     project(lngLat: [number, number]): Point;
+    on(event: string, listener: () => void): void;
+    off(event: string, listener: () => void): void;
+    _frameRequest?: object | null;
 }
 interface PageGlobe {
     map: PageMap;
+    active?: boolean;
     spinning: boolean;
+    spin: { frame: number };
     turn: object | null;
     setSpin(enabled: boolean): void;
     focus(lng: number, lat: number): void;
     markerHits(x: number, y: number, radius: number): { keys: string[] }[];
-    markers: { clusters: { level: number; groups: string[][] } };
+    markers: { clusters: { level: number; groups: string[][] }; cachedLevels: number };
 }
 interface PageWindow {
     app: {
@@ -137,7 +142,7 @@ test.beforeEach(async ({ page }) => {
     await blockTiles(page);
 });
 
-test('the gallery and photo viewer stay hidden at rest and never load MapLibre until pulled', async ({
+test('the gallery stays unloaded at rest and photo open pre-warms a hidden, paused globe', async ({
     page,
 }) => {
     const urls = trackRequests(page);
@@ -157,19 +162,52 @@ test('the gallery and photo viewer stay hidden at rest and never load MapLibre u
     expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
     expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
 
+    // Opening and closing a photo quickly cancels the deferred warm before MapLibre loads.
     await page.keyboard.press('Escape');
     await page.locator('.gallery-item').first().click();
     await expect(page.locator('#modal.active')).toBeVisible();
-    await expect(page.locator('#modal-location')).toBeVisible();
-    await page.waitForTimeout(200);
-
-    expect(
-        await page.evaluate(
-            () => getComputedStyle(document.getElementById('globe-stage')).visibility,
-        ),
-    ).toBe('hidden');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal.active')).toHaveCount(0);
+    await page.waitForTimeout(350);
     expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
     expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+
+    // Leaving a photo open warms the hidden globe in the background with zero idle RAF.
+    await page.locator('.gallery-item').first().click();
+    await expect(page.locator('#modal.active')).toBeVisible();
+    await expect(page.locator('#modal-location')).toBeVisible();
+    await page.waitForFunction(() =>
+        document.getElementById('globe-stage').classList.contains('is-ready'),
+    );
+
+    const warmed = await page.evaluate(async () => {
+        const stage = document.getElementById('globe-stage');
+        const globe = window.app.globeExplorer.globeMap;
+        let renders = 0;
+        const onRender = () => {
+            renders += 1;
+        };
+        globe?.map?.on('render', onRender);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        globe?.map?.off('render', onRender);
+        return {
+            visibility: getComputedStyle(stage).visibility,
+            active: Boolean(globe?.active),
+            spinFrame: globe?.spin?.frame ?? -1,
+            frameRequest: Boolean(globe?.map?._frameRequest),
+            renders,
+            cachedLevels: globe?.markers?.cachedLevels ?? -1,
+        };
+    });
+    expect(warmed.visibility).toBe('hidden');
+    expect(warmed.active).toBe(false);
+    expect(warmed.spinFrame).toBe(0);
+    expect(warmed.frameRequest).toBe(false);
+    expect(warmed.renders).toBe(0);
+    expect(warmed.cachedLevels).toBeLessThanOrEqual(2);
+    expect(
+        urls.filter((url) => url.includes('/vendor/maplibre-gl-5.24.1/maplibre-gl.js')).length,
+    ).toBe(1);
     await expect(page.locator('#globe-rotate-toggle')).toHaveCount(0);
     await expect(page.locator('#globe-explorer-close')).toHaveCount(0);
     await expect(page.locator('#globe-lip')).toHaveCount(0);
@@ -240,6 +278,7 @@ test('focusing a photo centres it at any latitude, at the fit zoom, and stops th
 });
 
 test('a drag turns the globe north-up and stops the idle spin', async ({ page }) => {
+    test.slow();
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
     await openExplorer(page);
@@ -270,6 +309,7 @@ test('a drag turns the globe north-up and stops the idle spin', async ({ page })
 });
 
 test('panning at a fixed zoom never regroups the markers', async ({ page }) => {
+    test.slow();
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
     await openExplorer(page);
@@ -400,7 +440,9 @@ test('desktop place-name globe cue hides when the globe rises and reappears when
     expect(await placeCueOpacity(page)).toBeCloseTo(0.5, 2);
 });
 
-test('save-data keeps the explorer on the photo and country lines', async ({ page }) => {
+test('save-data skips photo-open pre-warm and keeps the explorer on the photo and country lines', async ({
+    page,
+}) => {
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'connection', {
             configurable: true,
@@ -410,6 +452,14 @@ test('save-data keeps the explorer on the photo and country lines', async ({ pag
     const urls = trackRequests(page);
     await page.goto('/?mock=1');
     await expect(page.locator('.gallery-item').first()).toBeVisible();
+    await page.locator('.gallery-item').first().click();
+    await expect(page.locator('#modal.active')).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => 'maplibregl' in window)).toBe(false);
+    expect(urls.filter((url) => url.includes('/vendor/maplibre-gl'))).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal.active')).toHaveCount(0);
+
     await openExplorer(page);
     const result = await page.evaluate(() => {
         const map = window.app.globeExplorer.globeMap.map;
@@ -651,5 +701,28 @@ test.describe('on a phone', () => {
         await page.waitForTimeout(16);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await expect(page.locator('#modal.active')).toBeVisible();
+    });
+
+    test('swiping up immediately after opening a photo joins the load cleanly without duplicate MapLibre requests', async ({
+        page,
+    }) => {
+        const urls = trackRequests(page);
+        await page.locator('.gallery-item').first().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await page.waitForFunction(() => window.app.globeExplorer.context === 'photo');
+
+        // Swipe up immediately before the deferred photo-open warm timer finishes.
+        await swipe(page, { from: [195, 560], to: [195, 340] });
+        await expectStage(page, 1);
+        await page.waitForFunction(() =>
+            document.getElementById('globe-stage').classList.contains('is-ready'),
+        );
+
+        expect(
+            urls.filter((url) => url.includes('/vendor/maplibre-gl-5.24.1/maplibre-gl.js')).length,
+        ).toBe(1);
+        expect(await page.evaluate(() => Boolean(window.app.globeExplorer.globeMap?.active))).toBe(
+            true,
+        );
     });
 });

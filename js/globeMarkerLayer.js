@@ -176,6 +176,95 @@ void main() {
     }
 
     /**
+     * Lazy hierarchical cluster cache. Builds only the altitude level requested
+     * on first frame and caches additional levels as the user zooms, while
+     * preserving the invariant that zooming out only merges clusters and
+     * zooming in only splits them.
+     * @param {{ key: string, lng: number, lat: number, count: number }[]} places
+     */
+    function createClusterCache(places) {
+        const keys = places.map((place) => place.key);
+        const base = places.map((place, index) => ({
+            keys: [place.key],
+            places: [index],
+            count: place.count,
+            dir: root.GlobeGl.sphere(place.lng, place.lat)
+        }));
+        const cache = new Map();
+
+        function wrap(clusters) {
+            const of = new Int32Array(places.length);
+            clusters.forEach((c, index) => {
+                for (const place of c.places) of[place] = index;
+            });
+            return { clusters, of, keys };
+        }
+
+        function get(level) {
+            const existing = cache.get(level);
+            if (existing) return existing;
+
+            const threshold = levelThreshold(level);
+            let coarserLevel = -Infinity;
+            let finerLevel = Infinity;
+            for (const cachedLevel of cache.keys()) {
+                if (cachedLevel < level && cachedLevel > coarserLevel) coarserLevel = cachedLevel;
+                if (cachedLevel > level && cachedLevel < finerLevel) finerLevel = cachedLevel;
+            }
+
+            if (coarserLevel > -Infinity && levelThreshold(coarserLevel) === threshold) {
+                const same = cache.get(coarserLevel);
+                cache.set(level, same);
+                return same;
+            }
+            if (finerLevel < Infinity && levelThreshold(finerLevel) === threshold) {
+                const same = cache.get(finerLevel);
+                cache.set(level, same);
+                return same;
+            }
+
+            const sourceClusters = finerLevel < Infinity ? cache.get(finerLevel).clusters : base;
+            let clusters;
+            if (coarserLevel > -Infinity) {
+                const parent = cache.get(coarserLevel);
+                const buckets = new Map();
+                for (const cluster of sourceClusters) {
+                    const parentIdx = parent.of[cluster.places[0]];
+                    let group = buckets.get(parentIdx);
+                    if (!group) {
+                        group = [];
+                        buckets.set(parentIdx, group);
+                    }
+                    group.push(cluster);
+                }
+                clusters = [];
+                for (const group of buckets.values()) {
+                    if (group.length === 1) {
+                        clusters.push(group[0]);
+                    } else {
+                        clusters.push(...mergeClusters(group, threshold));
+                    }
+                }
+            } else {
+                clusters = mergeClusters(sourceClusters, threshold);
+            }
+
+            const built = wrap(clusters);
+            cache.set(level, built);
+            return built;
+        }
+
+        return {
+            placeCount: places.length,
+            get,
+            has: (level) => cache.has(level),
+            get size() {
+                return cache.size;
+            }
+        };
+    }
+
+    /**
      * Cluster levels from street level out. Each level merges whole clusters
      * of the level below it, so zooming out only merges and zooming in only
      * splits. `of[i]` is the cluster holding place i, whose key is `keys[i]`.
@@ -295,7 +384,7 @@ void main() {
             program: null,
             buffer: null,
             texture: null,
-            levels: new Map(),
+            levels: null,
             hover: new Set(),
             shown: { level: null, startedAt: -Infinity, marks: [], markOf: new Int32Array(0) },
             marks: [],
@@ -326,7 +415,7 @@ void main() {
             renderingMode: '2d',
             /** @param {{ key: string, lng: number, lat: number, count: number }[]} places */
             setPlaces(places) {
-                state.levels = clusterLevels(places);
+                state.levels = createClusterCache(places);
                 state.shown = { level: null, startedAt: -Infinity, marks: [], markOf: new Int32Array(0) };
                 state.map?.triggerRepaint();
             },
@@ -336,8 +425,12 @@ void main() {
             },
             /** The level on screen and its clusters' place keys. */
             get clusters() {
-                const level = state.levels.get(state.shown.level);
+                const level = state.shown.level !== null && state.levels ? state.levels.get(state.shown.level) : null;
                 return { level: state.shown.level, groups: level ? level.clusters.map((c) => c.keys) : [] };
+            },
+            /** Number of altitude cluster levels built so far. */
+            get cachedLevels() {
+                return state.levels ? state.levels.size : 0;
             },
             /**
              * Drawn marks within `radius` CSS pixels of (x, y), nearest first.
@@ -375,7 +468,7 @@ void main() {
                 state.map = null;
             },
             prerender(_gl, args) {
-                if (!state.levels.size) return;
+                if (!state.levels?.placeCount) return;
                 const matrix = args.modelViewProjectionMatrix;
                 const cam = root.GlobeGl.camera(matrix);
                 const canvas = state.map.getCanvas();
@@ -435,5 +528,5 @@ void main() {
         };
     }
 
-    root.GlobeMarkerLayer = { create, markerSize, clusterLevels, levelFor, retarget, drawnAt };
+    root.GlobeMarkerLayer = { create, markerSize, clusterLevels, createClusterCache, levelFor, retarget, drawnAt };
 })(window);

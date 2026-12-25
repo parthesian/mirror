@@ -142,12 +142,18 @@
             });
             this.pulses = root.GlobePulseLayer.create('pulses');
             this.markers = root.GlobeMarkerLayer.create('markers');
+            this.active = false;
+            this._paused = false;
+            this._triggerRepaint = this.map.triggerRepaint.bind(this.map);
+            this.map.triggerRepaint = () => {
+                if (!this._paused) this._triggerRepaint();
+            };
             this.ready = new Promise((resolve) => {
                 this.map.once('load', () => {
                     this.map.addLayer(this.earth, this.map.getStyle().layers[0]?.id);
                     this.map.addLayer(this.pulses);
                     this.map.addLayer(this.markers);
-                    resolve();
+                    Promise.resolve(this.earth.ready).finally(() => resolve());
                 });
             });
             this._bindGestures();
@@ -166,6 +172,7 @@
 
         /** Each open re-fits the zoom; the old explorer let you back off to 8 radii. */
         fit(center = this.map.getCenter()) {
+            this._stopTurn();
             const { width, height } = this._ensureSize();
             const distance = fitDistance(width, height);
             this.map.setMinZoom(zoomForDistance(Math.max(MAX_DISTANCE, distance + 0.35), height, 0));
@@ -275,13 +282,20 @@
             this._scheduleSpin();
         }
 
-        /** Pause or resume the idle spin loop while the overlay is hidden. */
+        /** Pause or resume MapLibre repaints and the idle spin loop while the overlay is hidden. */
         setActive(active) {
             this.active = Boolean(active);
             if (this.active) {
+                this._paused = false;
                 this._ensureSize();
+                this._triggerRepaint();
                 this._scheduleSpin();
             } else {
+                this._paused = true;
+                if (this.map._frameRequest) {
+                    this.map._frameRequest.abort();
+                    this.map._frameRequest = null;
+                }
                 if (this.spin.frame) {
                     cancelAnimationFrame(this.spin.frame);
                     this.spin.frame = 0;

@@ -321,7 +321,7 @@
         const line = hairline(dpr);
         const empty = { type: 'FeatureCollection', features: [] };
         const sources = {
-            countries: { type: 'geojson', data: countries, tolerance: 0.2 },
+            countries: { type: 'geojson', data: countries, tolerance: 0.2, maxzoom: 5 },
             'country-hover-a': { type: 'geojson', data: empty },
             'country-hover-b': { type: 'geojson', data: empty }
         };

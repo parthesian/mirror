@@ -12,7 +12,10 @@ type MarkState = { dir: Vec3; kind: number; alpha: number };
 type Mark = { keys: string[]; start: MarkState; end: MarkState };
 type Moves = { marks: Mark[]; markOf: Int32Array };
 type StyleLayer = { id: string; type: string; source?: string; minzoom?: number };
-type Style = { sources: Record<string, { type: string; tiles?: string[] }>; layers: StyleLayer[] };
+type Style = {
+    sources: Record<string, { type: string; tiles?: string[]; maxzoom?: number }>;
+    layers: StyleLayer[];
+};
 type Feature = { name: string; adm0a3: string };
 type Lines = {
     features: { properties: { kind: string }; geometry: { coordinates: number[][][] } }[];
@@ -42,9 +45,26 @@ interface GlobeWindow {
     GlobeMarkerLayer: {
         markerSize(altitude: number): number;
         clusterLevels(places: Place[]): Map<number, Level>;
+        createClusterCache(places: Place[]): {
+            placeCount: number;
+            size: number;
+            has(level: number): boolean;
+            get(level: number): Level;
+        };
         levelFor(altitude: number, current: number | null): number;
         retarget(previous: Moves | null, level: Level, t: number): Moves;
         drawnAt(mark: Mark, t: number): MarkState;
+    };
+    GlobeEarthLayer: {
+        create(options: {
+            id: string;
+            image: Promise<unknown>;
+            soften: (zoom: number) => number;
+            base: number[];
+        }): {
+            ready: Promise<void>;
+            onAdd(map: unknown, gl: unknown): void;
+        };
     };
     GlobePulseLayer: {
         pulseFrame(elapsed: number, scale: number): { angle: number; opacity: number }[] | null;
@@ -80,6 +100,7 @@ function loadGlobe(): GlobeWindow {
         'globeGl.js',
         'countryBoundaries.js',
         'globeStyle.js',
+        'globeEarthLayer.js',
         'globePulseLayer.js',
         'globeMarkerLayer.js',
         'globeMap.js',
@@ -206,6 +227,11 @@ describe('globe style', () => {
         expect(globe.GlobeStyle.soften(globe.GlobeStyle.BANDS.tiles)).toBe(0);
         expect(globe.GlobeStyle.soften(12)).toBeCloseTo(0.35);
     });
+
+    it('caps the countries GeoJSON source at maxzoom 5', () => {
+        const style = globe.GlobeStyle.build({ dpr: 2, saveData: false, countries });
+        expect(style.sources.countries?.maxzoom).toBe(5);
+    });
 });
 
 describe('globe markers and pulses', () => {
@@ -328,6 +354,203 @@ describe('globe markers and pulses', () => {
         expect(mid.length).toBe(3);
         expect(mid[0]?.angle).toBeGreaterThan(mid[2]?.angle ?? 0);
         expect(globe.GlobePulseLayer.pulseFrame(2000, 1)).toBeNull();
+    });
+
+    it('builds cluster levels lazily per altitude and caches repeats', () => {
+        const cache = GlobeMarkerLayer.createClusterCache(places);
+        expect(cache.size).toBe(0);
+
+        const farLevel = GlobeMarkerLayer.levelFor(2.09, null);
+        const far = cache.get(farLevel);
+        expect(cache.size).toBe(1);
+        expect(far.clusters.map((c) => [...c.keys].sort())).toEqual([
+            ['florence', 'rome', 'tivoli'],
+            ['nuuk'],
+        ]);
+        expect(cache.get(farLevel)).toBe(far);
+        expect(cache.size).toBe(1);
+
+        const midLevel = GlobeMarkerLayer.levelFor(0.2, null);
+        const mid = cache.get(midLevel);
+        expect(cache.size).toBe(2);
+        expect(mid.clusters.map((c) => [...c.keys].sort())).toEqual([
+            ['rome', 'tivoli'],
+            ['florence'],
+            ['nuuk'],
+        ]);
+
+        const nearLevel = GlobeMarkerLayer.levelFor(0.002, null);
+        const near = cache.get(nearLevel);
+        expect(cache.size).toBe(3);
+        expect(near.clusters.map((c) => c.keys).sort()).toEqual([
+            ['florence'],
+            ['nuuk'],
+            ['rome'],
+            ['tivoli'],
+        ]);
+    });
+
+    it('preserves monotonic cluster nesting across arbitrary lazy zoom order', () => {
+        const many: Place[] = Array.from({ length: 24 }, (_, i) => ({
+            key: `p${i}`,
+            lng: 10 + (i % 6) * 0.45 + Math.floor(i / 6) * 0.12,
+            lat: 40 + Math.floor(i / 6) * 0.55 + (i % 3) * 0.08,
+            count: (i % 5) + 1,
+        }));
+        const cache = GlobeMarkerLayer.createClusterCache(many);
+        const queried = [-4, 16, 4, -10, 10, 0, 28, 6];
+        for (const level of queried) {
+            cache.get(level);
+        }
+        expect(cache.size).toBe(queried.length);
+        const sorted = [...queried].sort((a, b) => a - b);
+        for (let i = 0; i < sorted.length - 1; i += 1) {
+            const outer = cache.get(sorted[i] as number);
+            const inner = cache.get(sorted[i + 1] as number);
+            for (const cluster of inner.clusters) {
+                const parents = new Set(
+                    cluster.keys.map((key) => outer.of[outer.keys.indexOf(key)]),
+                );
+                expect(parents.size).toBe(1);
+            }
+        }
+    });
+});
+
+describe('globe load parallelization and earth upload', () => {
+    it('starts locations, countries, MapLibre, and earth image in parallel inside _createGlobe', async () => {
+        const started: string[] = [];
+        let resolveCountries!: (value: { lines: object }) => void;
+        let resolveMapLibre!: () => void;
+        let resolveLocations!: () => void;
+        const countriesPromise = new Promise<{ lines: object }>((resolve) => {
+            resolveCountries = resolve;
+        });
+        const mapLibrePromise = new Promise<void>((resolve) => {
+            resolveMapLibre = resolve;
+        });
+        const locationsPromise = new Promise<void>((resolve) => {
+            resolveLocations = resolve;
+        });
+
+        const sandbox = {
+            countryBoundaries: {
+                ensureLoaded: () => {
+                    started.push('countries');
+                    return countriesPromise;
+                },
+            },
+            GlobeMap: {
+                load: () => {
+                    started.push('maplibre');
+                    return mapLibrePromise;
+                },
+                create: async () => ({
+                    setPlaces: () => {
+                        started.push('setPlaces');
+                    },
+                }),
+            },
+            earthImage: {
+                load: () => {
+                    started.push('earth');
+                    return Promise.resolve({});
+                },
+            },
+        };
+
+        const explorerWindow = Object.assign(Object.create(null), sandbox) as {
+            GlobeExplorer: { prototype: { _createGlobe(): Promise<unknown> } };
+        };
+        new Function('window', readFileSync(join(repoRoot, 'js/globeExplorer.js'), 'utf8'))(
+            explorerWindow,
+        );
+
+        const fakeExplorer = {
+            sceneContainer: {},
+            locations: [],
+            globeMap: null,
+            _fetchLocations: () => {
+                started.push('locations');
+                return locationsPromise;
+            },
+            _places: () => [],
+            _onGlobeTap: () => {},
+            _onGlobeHover: () => {},
+        };
+
+        const creating = explorerWindow.GlobeExplorer.prototype._createGlobe.call(fakeExplorer);
+        expect(started).toEqual(['locations', 'earth', 'countries', 'maplibre']);
+
+        resolveCountries({ lines: {} });
+        resolveMapLibre();
+        resolveLocations();
+        await creating;
+        expect(started).toContain('setPlaces');
+    });
+
+    it('uploads a pre-decoded earth image immediately inside onAdd before render', async () => {
+        const fakeImage = { naturalWidth: 2048, naturalHeight: 1024 };
+        const layer = globe.GlobeEarthLayer.create({
+            id: 'earth',
+            image: Promise.resolve(fakeImage),
+            soften: () => 0,
+            base: [0.2, 0.2, 0.2],
+        });
+        await layer.ready;
+
+        let texUploads = 0;
+        let mipmaps = 0;
+        const fakeGl = {
+            VERTEX_SHADER: 1,
+            FRAGMENT_SHADER: 2,
+            COMPILE_STATUS: 3,
+            LINK_STATUS: 4,
+            ARRAY_BUFFER: 5,
+            STATIC_DRAW: 6,
+            TEXTURE_2D: 7,
+            UNPACK_FLIP_Y_WEBGL: 8,
+            UNPACK_PREMULTIPLY_ALPHA_WEBGL: 9,
+            RGBA: 10,
+            UNSIGNED_BYTE: 11,
+            TEXTURE_MIN_FILTER: 12,
+            LINEAR_MIPMAP_LINEAR: 13,
+            TEXTURE_MAG_FILTER: 14,
+            LINEAR: 15,
+            TEXTURE_WRAP_S: 16,
+            REPEAT: 17,
+            TEXTURE_WRAP_T: 18,
+            CLAMP_TO_EDGE: 19,
+            createProgram: () => ({}),
+            createShader: () => ({}),
+            shaderSource: () => {},
+            compileShader: () => {},
+            getShaderParameter: () => true,
+            attachShader: () => {},
+            linkProgram: () => {},
+            deleteShader: () => {},
+            getProgramParameter: () => true,
+            getAttribLocation: () => 0,
+            getUniformLocation: () => ({}),
+            getExtension: () => null,
+            createBuffer: () => ({}),
+            bindBuffer: () => {},
+            bufferData: () => {},
+            createTexture: () => ({ id: 'earth-tex' }),
+            bindTexture: () => {},
+            pixelStorei: () => {},
+            texImage2D: () => {
+                texUploads += 1;
+            },
+            generateMipmap: () => {
+                mipmaps += 1;
+            },
+            texParameteri: () => {},
+        };
+
+        layer.onAdd({ triggerRepaint: () => {} }, fakeGl);
+        expect(texUploads).toBe(1);
+        expect(mipmaps).toBe(1);
     });
 });
 
