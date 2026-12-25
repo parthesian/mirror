@@ -544,6 +544,8 @@ test.describe('on a phone', () => {
             globe: 'pin',
             rest: 'horizon',
         });
+        await page.touchscreen.tap(195, 12);
+        await expect(page.locator('#style-picker-panel')).toBeHidden();
         await expect(page.locator('#modal.active')).toBeVisible();
     });
 });

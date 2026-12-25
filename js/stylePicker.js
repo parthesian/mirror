@@ -55,8 +55,10 @@ const StylePicker = {
         });
         bar.append(toggle, hide);
 
-        document.addEventListener('pointerdown', (event) => {
-            if (!picker.contains(event.target)) open(false);
+        document.addEventListener('click', (event) => {
+            if (panel.hidden || modal.raise > 0 || picker.contains(event.target)) return;
+            event.stopPropagation();
+            open(false);
         }, true);
         picker.append(panel, bar);
         modal.modal.after(picker);
