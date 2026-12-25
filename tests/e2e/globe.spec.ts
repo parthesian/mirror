@@ -58,8 +58,22 @@ interface PageWindow {
             _pose(p: number): { cx: number; cy: number; r: number };
         };
         imageService: {
-            images: { id: string; width: number; height: number }[];
-            getImageById(id: string): { latitude: unknown; longitude: unknown };
+            images: {
+                id: string;
+                width: number;
+                height: number;
+                location?: string;
+                state?: string;
+                country?: string;
+                latitude?: number;
+                longitude?: number;
+            }[];
+            getImageById(id: string): {
+                latitude: unknown;
+                longitude: unknown;
+                location?: string;
+                state?: string;
+            };
         };
     };
     modal: {
@@ -74,19 +88,34 @@ interface PageWindow {
     };
 }
 declare const window: PageWindow;
+type ElementAnimate = (
+    keyframes: unknown,
+    options?: number | { delay?: number; duration?: number },
+) => unknown;
 declare const document: {
     getElementById(id: string): {
         classList: { contains(name: string): boolean };
+        textContent: string | null;
+        style: { getPropertyValue(name: string): string };
+        animate?: ElementAnimate;
         getBoundingClientRect(): Rect;
     };
     querySelector(selector: string): {
         getBoundingClientRect(): Rect;
     } | null;
 };
+declare function requestAnimationFrame(callback: () => void): number;
 declare function getComputedStyle(
     element: unknown,
     pseudoElement?: string | null,
-): { opacity: string; visibility: string };
+): {
+    opacity: string;
+    visibility: string;
+    fontFamily: string;
+    textTransform: string;
+    top: string;
+    getPropertyValue(name: string): string;
+};
 declare const navigator: object;
 
 const TILE_HOSTS = /tiles\.versatiles\.org|gibs\.earthdata\.nasa\.gov/;
@@ -410,6 +439,20 @@ test('tapping a photo place offers that place, Escape dismisses the prompt, and 
         .first();
     await expect(pickUi).toBeVisible();
 
+    const panelFonts = await page.evaluate(() => {
+        const title = document.querySelector(
+            '#globe-pick-confirm:not([hidden]) .globe-pick-confirm-title, #globe-intersect-picker:not(.hidden) .globe-intersect-picker-label',
+        );
+        const attrib = document.querySelector('.maplibregl-ctrl-attrib');
+        return {
+            panelFont: title ? getComputedStyle(title).fontFamily : '',
+            attribFont: attrib ? getComputedStyle(attrib).fontFamily : '',
+        };
+    });
+    expect(panelFonts.panelFont).toContain('Jost');
+    expect(panelFonts.panelFont).not.toContain('Cormorant');
+    if (panelFonts.attribFont) expect(panelFonts.attribFont).toContain('Jost');
+
     await page.keyboard.press('Escape');
     await expect(pickUi).toBeHidden();
     expect(await page.evaluate(() => window.app.globeExplorer.stage)).toBe(2);
@@ -579,9 +622,12 @@ test.describe('on a phone', () => {
         ).toBeCloseTo(1, 2);
     });
 
-    test('the raised globe leaves the photo its size and clears the place name', async ({
+    test('the raised globe leaves the photo its size, moves the place name onto the globe, and omits brackets and prototype controls', async ({
         page,
     }) => {
+        await expect(page.locator('.globe-focus')).toHaveCount(0);
+        await expect(page.locator('#globe-study')).toHaveCount(0);
+
         for (const viewport of [
             { width: 390, height: 844 },
             { width: 390, height: 664 },
@@ -606,7 +652,16 @@ test.describe('on a phone', () => {
                     const reading = {
                         kept: box('modal-image').width / rest,
                         top: box('modal-image').top,
-                        clear: pose.cy - pose.r - box('modal-location').bottom,
+                        clear: pose.cy - pose.r - box('modal-image').bottom,
+                        modalLocationOpacity: Number(
+                            getComputedStyle(document.getElementById('modal-location')).opacity,
+                        ),
+                        factsOpacity: Number(
+                            getComputedStyle(document.querySelector('.modal-facts')).opacity,
+                        ),
+                        globePlaceOpacity: Number(
+                            getComputedStyle(document.getElementById('globe-place')).opacity,
+                        ),
                     };
                     globe._paint(0);
                     return reading;
@@ -614,6 +669,9 @@ test.describe('on a phone', () => {
                 expect(fit.kept).toBeGreaterThan(viewport.height < 600 ? 0.9 : 0.97);
                 expect(fit.top).toBeGreaterThanOrEqual(0);
                 expect(fit.clear).toBeGreaterThan(8);
+                expect(fit.modalLocationOpacity).toBeCloseTo(0, 2);
+                expect(fit.factsOpacity).toBeCloseTo(0, 2);
+                expect(fit.globePlaceOpacity).toBeCloseTo(1, 2);
             }
         }
     });
@@ -824,5 +882,207 @@ test.describe('on a phone', () => {
         await expect
             .poll(() => page.evaluate(() => Boolean(window.app.globeExplorer.globeMap?.active)))
             .toBe(false);
+    });
+
+    test.describe('at 2x DPR', () => {
+        test.use({ deviceScaleFactor: 2 });
+
+        test('moves location text onto the globe in stage 1, hides it in stage 2, keeps same-location swipes stable, and transitions changed labels promptly', async ({
+            page,
+        }) => {
+            test.slow();
+            await page.locator('.gallery-item').first().tap();
+            await expect(page.locator('#modal.active')).toBeVisible();
+            await page.waitForFunction(() =>
+                document.getElementById('globe-stage').classList.contains('is-ready'),
+            );
+
+            // Configure the next photo to share the current photo's display label, and the following photo to differ.
+            await page.evaluate(() => {
+                const service = window.app.imageService as unknown as {
+                    getImageById(id: string): Record<string, unknown>;
+                };
+                const modal = window.modal as unknown as {
+                    currentImageId: string;
+                    peekAdjacentImage(id: string, dir: string): { id: string } | null;
+                };
+                const first = service.getImageById(modal.currentImageId);
+                const nextRef = modal.peekAdjacentImage(modal.currentImageId, 'next');
+                const thirdRef = nextRef ? modal.peekAdjacentImage(nextRef.id, 'next') : null;
+                if (!first || !nextRef || !thirdRef) {
+                    throw new Error('expected at least 3 adjacent mock photos');
+                }
+                const second = service.getImageById(nextRef.id);
+                const third = service.getImageById(thirdRef.id);
+                second.location = first.location;
+                second.state = first.state;
+                second.country = first.country;
+                second.latitude = Number(first.latitude) + 0.004;
+                second.longitude = Number(first.longitude) + 0.004;
+                second.detailLoaded = true;
+                const alt =
+                    first.location === 'Reykjavik'
+                        ? {
+                              location: 'Shibuya',
+                              state: 'Tokyo',
+                              country: 'Japan',
+                              latitude: 35.6595,
+                              longitude: 139.7004,
+                          }
+                        : {
+                              location: 'Reykjavik',
+                              state: 'Capital Region',
+                              country: 'Iceland',
+                              latitude: 64.1466,
+                              longitude: -21.9426,
+                          };
+                Object.assign(third, alt, { detailLoaded: true });
+            });
+
+            const readLabels = () =>
+                page.evaluate(() => {
+                    const place = document.getElementById('globe-place');
+                    const placeStyle = getComputedStyle(place);
+                    const modalLoc = document.getElementById('modal-location');
+                    const facts = document.querySelector('.modal-facts');
+                    return {
+                        globeText: place.textContent || '',
+                        globeOpacity: Number(placeStyle.opacity),
+                        globeTop: placeStyle.top,
+                        globeFont: placeStyle.fontFamily,
+                        globeTransform: placeStyle.textTransform,
+                        modalLocOpacity: Number(getComputedStyle(modalLoc).opacity),
+                        factsOpacity: Number(getComputedStyle(facts).opacity),
+                    };
+                });
+
+            // Stage 0: location sits under the photo, hidden on globe.
+            const at0 = await readLabels();
+            expect(at0.modalLocOpacity).toBeCloseTo(1, 2);
+            expect(at0.factsOpacity).toBeCloseTo(1, 2);
+            expect(at0.globeOpacity).toBeCloseTo(0, 2);
+
+            // Stage 0 -> Stage 1: location moves onto globe with Today font and pointer offset (top: 18px).
+            await swipe(page, { from: [195, 560], to: [195, 340] });
+            await expectStage(page, 1);
+            const at1 = await readLabels();
+            expect(at1.globeOpacity).toBeCloseTo(1, 2);
+            expect(at1.modalLocOpacity).toBeCloseTo(0, 2);
+            expect(at1.factsOpacity).toBeCloseTo(0, 2);
+            expect(at1.globeTop).toBe('18px');
+            expect(at1.globeFont).toContain('Jost');
+            expect(at1.globeTransform).toBe('uppercase');
+
+            // Horizontal swipe to photo with the SAME location display text:
+            // sample every frame and assert zero blink, zero fade, zero animations.
+            await page.evaluate(() => {
+                const place = document.getElementById('globe-place');
+                const state = { active: true, minOpacity: 1, minNameFade: 1, animations: 0 };
+                (window as unknown as Record<string, unknown>).__sameLabelProbe = state;
+                const origAnimate = place.animate?.bind(place);
+                if (origAnimate) {
+                    place.animate = (...args: Parameters<typeof origAnimate>) => {
+                        state.animations += 1;
+                        return origAnimate(...args);
+                    };
+                }
+                const tick = () => {
+                    const style = getComputedStyle(place);
+                    const opacity = Number(style.opacity);
+                    const rawFade = place.style.getPropertyValue('--name-fade');
+                    const fade = rawFade === '' ? 1 : Number(rawFade);
+                    state.minOpacity = Math.min(state.minOpacity, opacity);
+                    state.minNameFade = Math.min(state.minNameFade, fade);
+                    if (state.active) requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            });
+
+            const firstId = await page.evaluate(() => window.modal.currentImageId);
+            await swipe(page, { from: [310, 250], to: [80, 250] });
+            await expect
+                .poll(() => page.evaluate(() => window.modal.currentImageId))
+                .not.toBe(firstId);
+            await expectStage(page, 1);
+            await page.waitForTimeout(200);
+
+            const sameProbe = await page.evaluate(() => {
+                const state = (window as unknown as Record<string, unknown>).__sameLabelProbe as {
+                    active: boolean;
+                    minOpacity: number;
+                    minNameFade: number;
+                    animations: number;
+                };
+                state.active = false;
+                return {
+                    minOpacity: state.minOpacity,
+                    minNameFade: state.minNameFade,
+                    animations: state.animations,
+                    text: document.getElementById('globe-place').textContent || '',
+                };
+            });
+            expect(sameProbe.text).toBe(at1.globeText);
+            expect(sameProbe.minOpacity).toBeCloseTo(1, 2);
+            expect(sameProbe.minNameFade).toBeCloseTo(1, 2);
+            expect(sameProbe.animations).toBe(0);
+
+            // Horizontal swipe to photo with a DIFFERENT location display text:
+            // updates text and runs a short, calm transition without flashing blank.
+            const secondId = await page.evaluate(() => window.modal.currentImageId);
+            await page.evaluate(() => {
+                const place = document.getElementById('globe-place');
+                const timings: Array<{ delay: number; duration: number }> = [];
+                (window as unknown as Record<string, unknown>).__changeLabelTimings = timings;
+                const origAnimate = place.animate?.bind(place);
+                if (origAnimate) {
+                    place.animate = (keyframes, options) => {
+                        if (options && typeof options === 'object') {
+                            timings.push({
+                                delay: Number(options.delay ?? 0),
+                                duration: Number(options.duration ?? 0),
+                            });
+                        }
+                        return origAnimate(keyframes, options);
+                    };
+                }
+            });
+            await swipe(page, { from: [310, 250], to: [80, 250] });
+            await expect
+                .poll(() => page.evaluate(() => window.modal.currentImageId))
+                .not.toBe(secondId);
+            await expectStage(page, 1);
+
+            const changed = await page.evaluate(() => ({
+                text: document.getElementById('globe-place').textContent || '',
+                timings: (window as unknown as Record<string, unknown>)
+                    .__changeLabelTimings as Array<{
+                    delay: number;
+                    duration: number;
+                }>,
+            }));
+            expect(changed.text.length).toBeGreaterThan(0);
+            expect(changed.text).not.toBe(at1.globeText);
+            expect(changed.timings.length).toBeGreaterThan(0);
+            expect(changed.timings[0]?.delay).toBeLessThanOrEqual(100);
+            expect(changed.timings[0]?.duration).toBeLessThanOrEqual(220);
+
+            // Stage 1 -> Stage 2: globe location text fades out while globe stays centered.
+            await swipe(page, { from: [195, 560], to: [195, 340] });
+            await expectStage(page, 2);
+            const at2 = await readLabels();
+            expect(at2.globeOpacity).toBeCloseTo(0, 2);
+
+            // Stage 2 -> Stage 1 -> Stage 0: label returns on globe, then under photo.
+            await swipe(page, { from: [195, 20], to: [195, 240] });
+            await expectStage(page, 1);
+            expect((await readLabels()).globeOpacity).toBeCloseTo(1, 2);
+
+            await swipe(page, { from: [195, 340], to: [195, 620] });
+            await expectStage(page, 0);
+            const backAt0 = await readLabels();
+            expect(backAt0.modalLocOpacity).toBeCloseTo(1, 2);
+            expect(backAt0.factsOpacity).toBeCloseTo(1, 2);
+            expect(backAt0.globeOpacity).toBeCloseTo(0, 2);
+        });
     });
 });
