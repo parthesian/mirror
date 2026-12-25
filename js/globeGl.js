@@ -109,7 +109,7 @@
     }
 
     /**
-     * Markers, arcs and pulses float above the surface in the far view and
+     * Markers and pulses float above the surface in the far view and
      * ease down onto it between these camera altitudes, in Earth radii.
      * Smoothstep runs over log2 altitude, about 3.3 zoom levels.
      */
@@ -125,7 +125,7 @@
 
     /**
      * A height above the surface scaled by `lift`, then softly capped at half
-     * the camera's altitude so a long arc can never reach the camera. The cap
+     * the camera's altitude so an overlay can never reach the camera. The cap
      * blends over its top quarter, which leaves the far view untouched.
      * LIFT_GLSL is the same function.
      */

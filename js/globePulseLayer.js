@@ -1,15 +1,14 @@
 /**
- * Route arcs and the click pulse, drawn as hairlines above the globe.
+ * Click pulse rings drawn as hairlines above the globe.
  *
- * Both keep the old Three.js look: one-pixel white lines with additive
- * blending, arcs at 0.12 and pulse rings fading out from 0.52. A fragment
- * behind the sphere is dropped, which stands in for the old depth test.
- * Close in, their height eases to zero with the markers' (GlobeGl.surfaceLift),
- * so arcs end where the markers sit.
+ * Keeps the original look: one-pixel white rings with additive blending fading
+ * out from 0.52. A fragment behind the sphere is dropped, which stands in for
+ * the old depth test. Close in, their height eases to zero with the markers'
+ * (GlobeGl.surfaceLift).
  *
- * Classic script. Sets window.GlobeRouteLayer.
+ * Classic script. Sets window.GlobePulseLayer.
  */
-(function attachGlobeRouteLayer(root) {
+(function attachGlobePulseLayer(root) {
     const VERTEX = `
 attribute vec3 a_pos;
 uniform mat4 u_matrix;
@@ -31,7 +30,6 @@ void main() {
     gl_FragColor = vec4(vec3(u_opacity), u_opacity * u_opacity);
 }`;
 
-    const ARC_OPACITY = 0.12;
     const PULSE = {
         rings: 3,
         points: 96,
@@ -101,17 +99,12 @@ void main() {
     }
 
     function create(id) {
-        const state = { map: null, program: null, arcs: null, arcCount: 0, ring: null, pulses: [], segments: null };
+        const state = { map: null, program: null, ring: null, pulses: [] };
 
         return {
             id,
             type: 'custom',
             renderingMode: '2d',
-            setArcs(segments) {
-                state.segments = segments;
-                state.arcCount = 0;
-                state.map?.triggerRepaint();
-            },
             pulse(lng, lat) {
                 state.pulses.push({ center: root.GlobeGl.sphere(lng, lat), startedAt: performance.now() });
                 state.map?.triggerRepaint();
@@ -124,16 +117,15 @@ void main() {
                     attributes: ['a_pos'],
                     uniforms: ['u_matrix', 'u_camera', 'u_opacity', 'u_lift', 'u_altitude']
                 });
-                state.arcs = gl.createBuffer();
                 state.ring = gl.createBuffer();
             },
             onRemove(_map, gl) {
                 gl.deleteProgram(state.program?.handle);
-                gl.deleteBuffer(state.arcs);
                 gl.deleteBuffer(state.ring);
                 state.map = null;
             },
             render(gl, args) {
+                if (!state.pulses.length) return;
                 const { program } = state;
                 const matrix = args.modelViewProjectionMatrix;
                 const cam = root.GlobeGl.camera(matrix);
@@ -147,18 +139,6 @@ void main() {
                 gl.blendFunc(gl.ONE, gl.ONE);
                 gl.disable(gl.DEPTH_TEST);
                 gl.disable(gl.CULL_FACE);
-
-                if (state.segments) {
-                    gl.bindBuffer(gl.ARRAY_BUFFER, state.arcs);
-                    gl.bufferData(gl.ARRAY_BUFFER, state.segments, gl.STATIC_DRAW);
-                    state.arcCount = state.segments.length / 3;
-                    state.segments = null;
-                }
-                if (state.arcCount) {
-                    gl.uniform1f(program.uniforms.u_opacity, ARC_OPACITY);
-                    root.GlobeGl.bindAttribute(gl, state.arcs, program.attributes.a_pos, 3);
-                    gl.drawArrays(gl.LINES, 0, state.arcCount);
-                }
 
                 const now = performance.now();
                 const scale = pulseScale(cam.altitude);
@@ -179,5 +159,5 @@ void main() {
         };
     }
 
-    root.GlobeRouteLayer = { create, pulseFrame, pulseScale };
+    root.GlobePulseLayer = { create, pulseFrame, pulseScale };
 })(window);
