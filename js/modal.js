@@ -53,6 +53,8 @@ class Modal {
         });
         this.isUploadModalOpen = false;
         this.isNavigating = false;
+        this._navToken = 0;
+        this._pendingStep = null;
         this._resizeTimer = 0;
         this._safeAreaTop = null;
         this._photoToken = 0;
@@ -206,6 +208,9 @@ class Modal {
             return;
         }
 
+        this._navToken += 1;
+        this._pendingStep = null;
+        this.isNavigating = false;
         this.currentImageId = imageId;
         const shown = this.lifecycle.open();
         this.backStack?.claim('photo', () => this.close());
@@ -227,6 +232,8 @@ class Modal {
     /** Tear down the photo only after the scrim has left the screen. */
     _onOverlayClosed() {
         this.currentImageId = null;
+        this._navToken += 1;
+        this._pendingStep = null;
         this.isNavigating = false;
         this.clearPhotoPlacement();
         this.clearPhotoMotion();
@@ -250,6 +257,8 @@ class Modal {
         if (!this.isOpen) {
             return;
         }
+        this._navToken += 1;
+        this._pendingStep = null;
         this.isNavigating = false;
         this._photoToken += 1;
         this.backStack?.release('photo');
@@ -646,9 +655,12 @@ class Modal {
     async showPreviousImage() {
         if (!this.currentImageId || this.isNavigating) return;
 
+        const originId = this.currentImageId;
+        const token = ++this._navToken;
         this.isNavigating = true;
         try {
-            const prevImage = await this.getAdjacentImage(this.currentImageId, 'previous');
+            const prevImage = await this.getAdjacentImage(originId, 'previous');
+            if (!this.isOpen || this._navToken !== token || this.currentImageId !== originId) return;
             if (prevImage) {
                 const resolved = this.imageService.getImageById(prevImage.id) || prevImage;
                 this.clearPhotoMotion();
@@ -657,8 +669,11 @@ class Modal {
             } else {
                 this.releasePhotoDrag(true);
             }
+        } catch (error) {
+            console.error('Modal: failed to load previous image', error);
+            if (this._navToken === token) this.releasePhotoDrag(true);
         } finally {
-            this.isNavigating = false;
+            if (this._navToken === token) this.isNavigating = false;
         }
     }
 
@@ -668,9 +683,12 @@ class Modal {
     async showNextImage() {
         if (!this.currentImageId || this.isNavigating) return;
 
+        const originId = this.currentImageId;
+        const token = ++this._navToken;
         this.isNavigating = true;
         try {
-            const nextImage = await this.getAdjacentImage(this.currentImageId, 'next');
+            const nextImage = await this.getAdjacentImage(originId, 'next');
+            if (!this.isOpen || this._navToken !== token || this.currentImageId !== originId) return;
             if (nextImage) {
                 const resolved = this.imageService.getImageById(nextImage.id) || nextImage;
                 this.clearPhotoMotion();
@@ -679,16 +697,19 @@ class Modal {
             } else {
                 this.releasePhotoDrag(true);
             }
+        } catch (error) {
+            console.error('Modal: failed to load next image', error);
+            if (this._navToken === token) this.releasePhotoDrag(true);
         } finally {
-            this.isNavigating = false;
+            if (this._navToken === token) this.isNavigating = false;
         }
     }
 
     /**
-     * Prefetch adjacent full-size images for instant modal navigation.
+     * Prefetch adjacent full-size images and metadata already in memory.
      * @param {string} imageId - Current image ID
      */
-    prefetchAdjacentImages(imageId) {
+    _prefetchAdjacentMedia(imageId) {
         const adjacent = ['previous', 'next']
             .map((direction) => this.peekAdjacentImage(imageId, direction))
             .filter(Boolean);
@@ -701,6 +722,44 @@ class Modal {
                 }
             }
         }
+    }
+
+    /**
+     * Fetch the next gallery page ahead of the loaded boundary so swiping
+     * and keyboard navigation stay continuous.
+     * @param {string|null} imageId - Current image ID
+     */
+    ensurePaginationAhead(imageId = this.currentImageId) {
+        if (!imageId || !this.imageService?.hasMore) return;
+        if (typeof this.imageService.loadMorePhotos !== 'function') return;
+        if (typeof this.imageService.getImageIndex !== 'function') return;
+        const images = this.imageService.images;
+        if (!Array.isArray(images) || images.length === 0) return;
+
+        const index = this.imageService.getImageIndex(imageId);
+        if (index === -1) return;
+        const remaining = images.length - 1 - index;
+        if (remaining > Modal.PAGINATION_LOOKAHEAD) return;
+
+        this.imageService.loadMorePhotos()
+            .then((added) => {
+                if (!this.isOpen || !this.currentImageId) return;
+                if (Array.isArray(added) && added.length > 0) {
+                    this._prefetchAdjacentMedia(this.currentImageId);
+                }
+            })
+            .catch((error) => {
+                console.warn('Modal: background page prefetch failed', error);
+            });
+    }
+
+    /**
+     * Prefetch adjacent full-size images for instant modal navigation.
+     * @param {string} imageId - Current image ID
+     */
+    prefetchAdjacentImages(imageId) {
+        this._prefetchAdjacentMedia(imageId);
+        this.ensurePaginationAhead(imageId);
     }
 
     /**
@@ -740,6 +799,9 @@ class Modal {
             const image = this.imageService.getImageById(imageId);
             if (image) {
                 const resolved = this.imageService.getImageById(imageId) || image;
+                this._navToken += 1;
+                this._pendingStep = null;
+                this.isNavigating = false;
                 this.currentImageId = imageId;
                 this.loadImageContent(resolved);
             }
@@ -1591,6 +1653,7 @@ class Modal {
 
 /** Transparent 1×1 GIF: a valid, instantly decoded "nothing" for the viewer. */
 Modal.BLANK_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+Modal.PAGINATION_LOOKAHEAD = 6;
 
 if (typeof window !== 'undefined') {
     window.Modal = Modal;

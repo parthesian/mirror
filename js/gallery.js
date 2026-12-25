@@ -105,6 +105,16 @@ class Gallery {
         });
 
         document.addEventListener('photoUploaded', () => this.loadImages());
+        document.addEventListener('photosAppended', () => {
+            if (this.isLoadingMore || this.isSettling) {
+                return;
+            }
+            this.cachedLayout = null;
+            if (!this.isMorphing && !this.isReordering) {
+                this.renderVisibleWindow(true);
+            }
+            document.dispatchEvent(new CustomEvent('galleryUpdated'));
+        });
 
         window.addEventListener('scroll', () => {
             const now = performance.now();
