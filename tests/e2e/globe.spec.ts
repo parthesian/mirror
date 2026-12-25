@@ -604,4 +604,41 @@ test.describe('on a phone', () => {
         await page.waitForFunction(() => !window.modal.transit);
         await expect(page.locator('#modal-image')).toHaveCSS('opacity', '1');
     });
+
+    test('dismissing the side globe with finger jitter immediately restores gallery tapping', async ({
+        page,
+    }) => {
+        await swipe(page, { from: [330, 420], to: [120, 424] });
+        await expectStage(page, 2);
+
+        const tileBox = await page.locator('.gallery-item').first().boundingBox();
+        if (!tileBox) throw new Error('first gallery tile missing');
+        const cx = tileBox.x + tileBox.width / 2;
+        const cy = tileBox.y + tileBox.height / 2;
+
+        // Tap outside the globe with 9px of natural finger drift: should dismiss cleanly to stage 0.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: cx, y: cy, radiusX: 11, radiusY: 11, force: 1, id: 1 }],
+        });
+        await page.waitForTimeout(16);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: cx + 9, y: cy + 6, radiusX: 11, radiusY: 11, force: 1, id: 1 }],
+        });
+        await page.waitForTimeout(16);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expectStage(page, 0);
+        await expect(page.locator('#modal.active')).toHaveCount(0);
+
+        // Immediately tapping the gallery tile at the same spot opens the photo on the first try.
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: cx, y: cy, radiusX: 11, radiusY: 11, force: 1, id: 1 }],
+        });
+        await page.waitForTimeout(16);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect(page.locator('#modal.active')).toBeVisible();
+    });
 });
