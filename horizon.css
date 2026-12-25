@@ -1,0 +1,418 @@
+/* Photo viewer develop frames and off-screen globe stage. Loads after styles.css. */
+
+body {
+    --air: 214 224 236;
+    --air-density: 0.5;
+}
+
+body.exposure-0 {
+    --air: 222 220 215;
+    --air-density: 0.36;
+}
+
+body.exposure--1 {
+    --air: 226 204 182;
+    --air-density: 0.24;
+}
+
+/* ── photo viewer ── */
+
+.modal {
+    --viewer-foot: 2.6rem;
+    touch-action: none;
+}
+
+#modal-image {
+    touch-action: none;
+    transition: none;
+}
+
+.modal-content {
+    touch-action: none;
+    transform-origin: 50% 0;
+}
+
+.modal.is-raised .modal-content {
+    overflow: visible;
+}
+
+.modal.is-pulled {
+    transition: none;
+}
+
+.modal.is-in-transit #modal-image {
+    opacity: 0;
+}
+
+/* Tapping the place name raises the globe; the subtle cue hides once the globe is visible. */
+.modal.has-place .modal-place {
+    position: relative;
+    width: fit-content;
+    cursor: pointer;
+}
+
+.modal.is-raised .modal-place {
+    cursor: default;
+}
+
+.modal.has-place .modal-place::before {
+    content: '';
+    position: absolute;
+    inset: -0.6rem -0.75rem;
+}
+
+.modal.has-place .modal-place::after {
+    content: '\00a0';
+    padding-left: 0.72em;
+    opacity: calc(0.5 * var(--place-cue, 1));
+    background: currentColor;
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cellipse cx='8' cy='8' rx='3' ry='7'/%3E%3Cpath d='M1 8h14'/%3E%3C/svg%3E") right 58% / 0.56em 0.56em no-repeat;
+    -webkit-mask: var(--mark);
+    mask: var(--mark);
+}
+
+.modal-content:has(#modal-image.is-zoomed) .modal-info {
+    z-index: 0;
+}
+
+.modal-facts .pop-facts {
+    width: 100%;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+    .modal-content {
+        padding-bottom: calc(var(--viewer-foot) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal-image-container {
+        flex-shrink: 0;
+    }
+
+    .modal-content .modal-info {
+        justify-content: flex-start;
+        min-height: 9.75rem;
+        padding: 1.6rem 0 0;
+    }
+
+    .modal-content.modal-photo-placed .modal-info {
+        width: min(100%, max(var(--modal-photo-w, 100%), 18.5rem));
+    }
+
+    .modal-details {
+        gap: 0.95rem;
+    }
+
+    .modal-facts .pop-facts {
+        grid-template-columns: auto auto;
+        justify-content: space-between;
+        gap: 0.4rem 1.5rem;
+        --pop-label-track: 0.14em;
+    }
+
+    #modal-country-row,
+    #modal-date-row {
+        grid-column: 1;
+    }
+
+    #modal-camera-row,
+    #modal-film-row {
+        grid-column: 2;
+        text-align: right;
+    }
+
+    #modal-country-row { grid-row: 1; }
+    #modal-date-row { grid-row: 2; }
+    #modal-camera-row { grid-row: 1; }
+    #modal-film-row { grid-row: 2; }
+
+    #modal-country-row.hidden ~ #modal-date-row { grid-row: 1; }
+}
+
+@media (max-width: 768px) and (orientation: portrait) and (max-height: 700px) {
+    .modal {
+        --viewer-foot: 2.2rem;
+        --pop-title-size: 1.45rem;
+    }
+
+    .modal-content .modal-info {
+        min-height: 7.6rem;
+        padding-top: 1.1rem;
+    }
+
+    .modal-details {
+        gap: 0.65rem;
+    }
+}
+
+/* Long place names wrap to two lines on narrow phones and need reserved height. */
+@media (max-width: 350px) and (orientation: portrait) {
+    .modal-content .modal-info {
+        min-height: 9.25rem;
+    }
+}
+
+/* Keep the metadata column fixed in landscape/desktop as photo shapes change. */
+@media (min-width: 769px), (orientation: landscape) {
+    .modal-image-container {
+        flex: 1 1 0;
+    }
+}
+
+/* ── develop transition frames ── */
+
+.frame-deck {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: none;
+    pointer-events: none;
+}
+
+.is-in-transit .frame-deck {
+    display: block;
+}
+
+.frame {
+    position: absolute;
+    box-shadow: var(--photo-shadow);
+    will-change: transform, opacity;
+}
+
+.frame.is-entering {
+    z-index: 1;
+}
+
+.frame.is-blank {
+    box-shadow: none;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.frame-veil {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: #f4f2ee;
+}
+
+body.exposure-0 .frame-veil {
+    background: #dedcd8;
+}
+
+body.exposure--1 .frame-veil {
+    background: #a99c8e;
+}
+
+/* ── hidden globe stage ── */
+
+.globe-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.globe-stage.is-raised {
+    z-index: 1001;
+    visibility: visible;
+}
+
+.globe-room {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: var(--bg);
+}
+
+.globe-body {
+    position: absolute;
+    inset: 0;
+}
+
+.globe-stage.is-raised:not([data-stage="2"]) .globe-body {
+    will-change: transform;
+}
+
+/* Placeholder sphere at the exact globe radius while MapLibre initializes. */
+.globe-body::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--disc);
+    height: var(--disc);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 42% 34%, #5a5b5d, #303133 58%, #1d1e20);
+    transition: opacity 320ms var(--ease);
+}
+
+.is-ready .globe-body::before {
+    opacity: 0;
+}
+
+.globe-body::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--disc) * 1.06);
+    height: calc(var(--disc) * 1.06);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    opacity: calc(var(--haze, 1) * var(--air-density));
+    background: radial-gradient(closest-side, transparent 87%, rgb(var(--air) / 0.2) 91%, rgb(var(--air) / 1) 94.2%, rgb(var(--air) / 0.4) 95.6%, transparent 100%);
+    pointer-events: none;
+}
+
+/* Extra specificity outranks MapLibre's stylesheet, which loads lazily later. */
+.globe-body > .globe-explorer-scene {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 320ms var(--ease);
+}
+
+.is-ready .globe-body > .globe-explorer-scene {
+    opacity: 1;
+}
+
+.globe-stage[data-stage="2"] .globe-explorer-scene {
+    pointer-events: auto;
+}
+
+.globe-stage:not([data-stage="2"]) .maplibregl-ctrl-attrib {
+    display: none;
+}
+
+.globe-reticle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    color: #fff;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.globe-stage[data-context="gallery"] .globe-reticle {
+    display: none;
+}
+
+.globe-focus {
+    position: absolute;
+    left: -17px;
+    top: -17px;
+    width: 34px;
+    height: 34px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+    transition: scale 260ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 200ms var(--ease);
+}
+
+.is-turning .globe-focus {
+    scale: 1.45;
+    opacity: 0.5;
+}
+
+.globe-place {
+    position: absolute;
+    top: 26px;
+    left: 0;
+    width: max-content;
+    max-width: 11rem;
+    transform: translateX(-50%);
+    font-family: var(--font-label);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+    text-align: center;
+    text-transform: uppercase;
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.7);
+}
+
+.is-exploring .globe-focus,
+.is-exploring .globe-place {
+    visibility: hidden;
+}
+
+/* ── full-screen globe controls ── */
+
+.globe-explorer {
+    z-index: 1002;
+    pointer-events: none;
+}
+
+.globe-explorer > .globe-explorer-content > .globe-intersect-picker {
+    pointer-events: auto;
+}
+
+.globe-grip {
+    position: absolute;
+    z-index: 1002;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+}
+
+.globe-grip:active {
+    cursor: grabbing;
+}
+
+.globe-grip::before {
+    content: '';
+    border-radius: 3px;
+    background: currentColor;
+    opacity: 0.32;
+}
+
+.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip {
+    top: env(safe-area-inset-top, 0px);
+    left: calc(50% - 4rem);
+    width: 8rem;
+    height: 2.75rem;
+}
+
+.globe-stage[data-context="photo"] ~ .globe-explorer .globe-grip::before {
+    width: 2.4rem;
+    height: 4px;
+}
+
+.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip {
+    left: 0;
+    top: calc(50% - 4rem);
+    width: 2.25rem;
+    height: 8rem;
+}
+
+.globe-stage[data-context="gallery"] ~ .globe-explorer .globe-grip::before {
+    width: 4px;
+    height: 2.4rem;
+}
+
+.main-content,
+.header {
+    touch-action: pan-y pinch-zoom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .globe-focus,
+    .globe-reticle,
+    .globe-body::before,
+    .globe-body > .globe-explorer-scene {
+        transition: none;
+    }
+}
