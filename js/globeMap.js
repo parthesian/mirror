@@ -204,7 +204,10 @@
                     zoom: from + (to - from) * t + flat(latitude)
                 });
             };
-            if (duration <= 0) {
+            if (
+                duration <= 0
+                || (Math.abs(across) < 1e-4 && Math.abs(lat - start.lat) < 1e-4 && Math.abs(to - from) < 1e-4)
+            ) {
                 place(1);
                 return Promise.resolve(true);
             }

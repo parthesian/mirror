@@ -551,12 +551,12 @@ class GlobeExplorer {
         return this.lifecycle.close();
     }
 
-    _onOverlayClosed() {
+    _onOverlayClosed(deactivate = true) {
         this._setMarkerHover([]);
         this._setCountryHover(null);
         this._hideIntersectPicker();
         this._hidePickConfirm();
-        this.globeMap?.setActive(false);
+        if (deactivate) this.globeMap?.setActive(false);
     }
 
     /** A focused photo faces the camera at the fit zoom, at any latitude, and the spin stops. */

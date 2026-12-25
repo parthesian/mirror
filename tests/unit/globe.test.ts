@@ -605,3 +605,47 @@ describe('spring helpers', () => {
         expect(frames).toEqual([1]);
     });
 });
+
+describe('globe horizon overlay close lifecycle', () => {
+    it('does not deactivate the globe or abort an active turn while the stage is still raised', () => {
+        const explorerWindow = {} as {
+            GlobeExplorer: new () => unknown;
+            GlobeHorizon: { prototype: { _onOverlayClosed(): void } };
+        };
+        new Function(
+            'window',
+            `${readFileSync(join(repoRoot, 'js/globeExplorer.js'), 'utf8')}\n${readFileSync(join(repoRoot, 'js/globeHorizon.js'), 'utf8')}`,
+        )(explorerWindow);
+
+        const activeCalls: boolean[] = [];
+        const cleared: string[] = [];
+        const fakeHorizon = {
+            stage: 1,
+            globeMap: {
+                setActive(active: boolean) {
+                    activeCalls.push(active);
+                },
+            },
+            _setMarkerHover(keys: string[]) {
+                cleared.push(`hover:${keys.length}`);
+            },
+            _setCountryHover(feature: unknown) {
+                cleared.push(`country:${String(feature)}`);
+            },
+            _hideIntersectPicker() {
+                cleared.push('picker');
+            },
+            _hidePickConfirm() {
+                cleared.push('confirm');
+            },
+        };
+
+        explorerWindow.GlobeHorizon.prototype._onOverlayClosed.call(fakeHorizon);
+        expect(cleared).toEqual(['hover:0', 'country:null', 'picker', 'confirm']);
+        expect(activeCalls).toEqual([]);
+
+        fakeHorizon.stage = 0;
+        explorerWindow.GlobeHorizon.prototype._onOverlayClosed.call(fakeHorizon);
+        expect(activeCalls).toEqual([false]);
+    });
+});
