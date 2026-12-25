@@ -260,10 +260,16 @@ class GlobeHorizon extends GlobeExplorer {
             }
         }
 
-        const turned = this.globeMap
-            ? this._aim(wasHidden ? 0 : GlobeHorizon.TURN_MS)
-            : stage > 0 ? this._load() : Promise.resolve();
+        const turned = stage === 0
+            ? Promise.resolve()
+            : this.globeMap
+                ? this._aim(wasHidden ? 0 : GlobeHorizon.TURN_MS)
+                : this._load();
         if (stage > 0) this.globeMap?.setActive(true);
+        else {
+            this.globeMap?.setSpin(false);
+            this.root.classList.remove('is-turning');
+        }
 
         this.spring?.stop();
         const spring = window.Spring.run({
@@ -314,8 +320,7 @@ class GlobeHorizon extends GlobeExplorer {
     }
 
     _onOverlayClosed() {
-        super._onOverlayClosed();
-        this.globeMap?.setActive(this.stage > 0);
+        super._onOverlayClosed(this.stage === 0);
     }
 
     async _applyCurrentFilters(...range) {

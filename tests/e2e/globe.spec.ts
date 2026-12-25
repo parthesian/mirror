@@ -48,7 +48,11 @@ interface PageWindow {
             hasPlaceFilterData: boolean;
             globeMap: PageGlobe;
             locationGroupByKey: Map<string, { sample: { latitude: unknown; longitude: unknown } }>;
-            sceneContainer: { getBoundingClientRect(): Rect };
+            sceneContainer: {
+                clientWidth: number;
+                clientHeight: number;
+                getBoundingClientRect(): Rect;
+            };
             _commitContext(): void;
             _paint(p: number): void;
             _pose(p: number): { cx: number; cy: number; r: number };
@@ -724,5 +728,101 @@ test.describe('on a phone', () => {
         expect(await page.evaluate(() => Boolean(window.app.globeExplorer.globeMap?.active))).toBe(
             true,
         );
+    });
+
+    test('swiping up to full globe and back down keeps the photo mark locked to its original coordinates', async ({
+        page,
+    }) => {
+        test.slow();
+        await page.locator('.gallery-item').first().tap();
+        await expect(page.locator('#modal.active')).toBeVisible();
+        await page.waitForFunction(() =>
+            document.getElementById('globe-stage').classList.contains('is-ready'),
+        );
+
+        const measureMark = () =>
+            page.evaluate(() => {
+                const globe = window.app.globeExplorer;
+                const { map } = globe.globeMap;
+                const place = globe.place;
+                if (!place) throw new Error('missing photo place');
+                const scene = globe.sceneContainer;
+                const sceneRect = scene.getBoundingClientRect();
+                const reticleRect = document
+                    .getElementById('globe-reticle')
+                    .getBoundingClientRect();
+                const projected = map.project([place.lng, place.lat]);
+                const scaleX = sceneRect.width / scene.clientWidth;
+                const scaleY = sceneRect.height / scene.clientHeight;
+                const photoScreen = {
+                    x: sceneRect.left + projected.x * scaleX,
+                    y: sceneRect.top + projected.y * scaleY,
+                };
+                const reticleScreen = {
+                    x: reticleRect.left + reticleRect.width / 2,
+                    y: reticleRect.top + reticleRect.height / 2,
+                };
+                const center = map.getCenter();
+                return {
+                    place: { lat: place.lat, lng: place.lng },
+                    center: { lat: center.lat, lng: center.lng },
+                    zoom: map.getZoom(),
+                    photoScreen,
+                    reticleScreen,
+                    isTurning: document
+                        .getElementById('globe-stage')
+                        .classList.contains('is-turning'),
+                };
+            });
+
+        // Stage 0 -> Stage 1
+        await swipe(page, { from: [195, 560], to: [195, 340] });
+        await expectStage(page, 1);
+        const initialStage1 = await measureMark();
+        expect(initialStage1.photoScreen.x).toBeCloseTo(initialStage1.reticleScreen.x, 1);
+        expect(initialStage1.photoScreen.y).toBeCloseTo(initialStage1.reticleScreen.y, 1);
+        expect(initialStage1.isTurning).toBe(false);
+
+        // Stage 1 -> Stage 2
+        await swipe(page, { from: [195, 560], to: [195, 340] });
+        await expectStage(page, 2);
+        const stage2 = await measureMark();
+        expect(stage2.center.lat).toBeCloseTo(stage2.place.lat, 3);
+        expect(stage2.center.lng).toBeCloseTo(stage2.place.lng, 3);
+        expect(stage2.photoScreen.x).toBeCloseTo(stage2.reticleScreen.x, 1);
+        expect(stage2.photoScreen.y).toBeCloseTo(stage2.reticleScreen.y, 1);
+
+        // Stage 2 -> Stage 1 via top grip
+        await swipe(page, { from: [195, 20], to: [195, 240] });
+        await expectStage(page, 1);
+        const afterFirstDown = await measureMark();
+        expect(afterFirstDown.center.lat).toBeCloseTo(initialStage1.center.lat, 3);
+        expect(afterFirstDown.center.lng).toBeCloseTo(initialStage1.center.lng, 3);
+        expect(afterFirstDown.zoom).toBeCloseTo(initialStage1.zoom, 3);
+        expect(afterFirstDown.photoScreen.x).toBeCloseTo(initialStage1.photoScreen.x, 1);
+        expect(afterFirstDown.photoScreen.y).toBeCloseTo(initialStage1.photoScreen.y, 1);
+        expect(afterFirstDown.photoScreen.y).toBeCloseTo(afterFirstDown.reticleScreen.y, 1);
+        expect(afterFirstDown.isTurning).toBe(false);
+
+        // Repeat: Stage 1 -> Stage 2, pan away, then Stage 2 -> Stage 1 via beside-globe space
+        await swipe(page, { from: [195, 560], to: [195, 340] });
+        await expectStage(page, 2);
+        await swipe(page, { from: [195, 420], to: [300, 340] });
+        await swipe(page, { from: [195, 100], to: [195, 320] });
+        await expectStage(page, 1);
+        const afterExploreDown = await measureMark();
+        expect(afterExploreDown.center.lat).toBeCloseTo(initialStage1.center.lat, 3);
+        expect(afterExploreDown.center.lng).toBeCloseTo(initialStage1.center.lng, 3);
+        expect(afterExploreDown.zoom).toBeCloseTo(initialStage1.zoom, 3);
+        expect(afterExploreDown.photoScreen.x).toBeCloseTo(initialStage1.photoScreen.x, 1);
+        expect(afterExploreDown.photoScreen.y).toBeCloseTo(initialStage1.photoScreen.y, 1);
+        expect(afterExploreDown.isTurning).toBe(false);
+
+        // Continue down: Stage 1 -> Stage 0 deactivates cleanly
+        await swipe(page, { from: [195, 340], to: [195, 620] });
+        await expectStage(page, 0);
+        await expect
+            .poll(() => page.evaluate(() => Boolean(window.app.globeExplorer.globeMap?.active)))
+            .toBe(false);
     });
 });
