@@ -72,12 +72,7 @@ void main() {
      * @param {{ id: string, image: Promise<HTMLImageElement>, soften: (zoom: number) => number, base: number[] }} options
      */
     function create(options) {
-        const state = { map: null, program: null, buffer: null, texture: null, image: null };
-
-        options.image.then((image) => {
-            state.image = image;
-            state.map?.triggerRepaint();
-        }).catch(() => {});
+        const state = { map: null, gl: null, program: null, buffer: null, texture: null, image: null };
 
         function upload(gl) {
             const texture = gl.createTexture();
@@ -98,12 +93,26 @@ void main() {
             return texture;
         }
 
+        function ensureTexture() {
+            if (state.texture || !state.image || !state.gl) return Boolean(state.texture);
+            state.texture = upload(state.gl);
+            return true;
+        }
+
+        const ready = options.image.then((image) => {
+            state.image = image;
+            ensureTexture();
+            state.map?.triggerRepaint();
+        }).catch(() => {});
+
         return {
             id: options.id,
             type: 'custom',
             renderingMode: '2d',
+            ready,
             onAdd(map, gl) {
                 state.map = map;
+                state.gl = gl;
                 state.program = root.GlobeGl.program(gl, {
                     vertex: VERTEX,
                     fragment: FRAGMENT,
@@ -114,11 +123,14 @@ void main() {
                 state.buffer = gl.createBuffer();
                 gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer);
                 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+                ensureTexture();
             },
             onRemove(_map, gl) {
                 gl.deleteProgram(state.program?.handle);
                 gl.deleteBuffer(state.buffer);
                 if (state.texture) gl.deleteTexture(state.texture);
+                state.texture = null;
+                state.gl = null;
                 state.map = null;
             },
             render(gl, args) {
@@ -128,9 +140,7 @@ void main() {
                 const light1 = [0, 1, 2].map((i) => 3 * cam.right[i] + 2 * cam.up[i] + 4 * back[i]);
                 const len = Math.hypot(...light1);
                 root.GlobeGl.unbindVertexArray(gl);
-                if (state.image && !state.texture) {
-                    state.texture = upload(gl);
-                }
+                ensureTexture();
                 gl.useProgram(program.handle);
                 gl.uniformMatrix4fv(program.uniforms.u_inverse, false, new Float32Array(cam.inverse));
                 gl.uniform3fv(program.uniforms.u_camera, cam.position);

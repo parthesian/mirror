@@ -26,6 +26,7 @@ class GlobeHorizon extends GlobeExplorer {
         this.pulling = null;
         this.spring = null;
         this.loading = null;
+        this._warmTimer = 0;
         this.view = null;
         this.poses = null;
         this.span = 1;
@@ -329,6 +330,7 @@ class GlobeHorizon extends GlobeExplorer {
 
     /** @param {'gallery' | 'photo'} context */
     enter(context) {
+        if (context !== 'photo') this._cancelPhotoWarm();
         if (this.p > 0.001) {
             this.nextContext = context;
             if (this.stage > 0 || !this.spring) void this.settle(0);
@@ -342,6 +344,7 @@ class GlobeHorizon extends GlobeExplorer {
             this._label();
         }
         if (changed || context === 'photo') this.measure();
+        if (context === 'photo') this._schedulePhotoWarm();
     }
 
     _commitContext() {
@@ -349,10 +352,12 @@ class GlobeHorizon extends GlobeExplorer {
         this.context = this.nextContext;
         this.nextContext = null;
         if (this.context === 'gallery') {
+            this._cancelPhotoWarm();
             this.place = null;
             this._label();
         }
         this.measure();
+        if (this.context === 'photo') this._schedulePhotoWarm();
     }
 
     /** Photo changed in the viewer. */
@@ -379,29 +384,48 @@ class GlobeHorizon extends GlobeExplorer {
 
     // ── globe lifecycle ──
 
+    _schedulePhotoWarm() {
+        if (this.globeMap || this._loadingRun || this.loading) return;
+        if (window.navigator?.connection?.saveData) return;
+        this._cancelPhotoWarm();
+        this._warmTimer = window.setTimeout(() => {
+            this._warmTimer = 0;
+            if (this.context !== 'photo' || !this.modal.isOpen || this.nextContext === 'gallery') return;
+            if (this.globeMap || this._loadingRun || this.loading) return;
+            void this._load();
+        }, GlobeHorizon.PHOTO_WARM_DELAY_MS);
+    }
+
+    _cancelPhotoWarm() {
+        if (!this._warmTimer) return;
+        window.clearTimeout(this._warmTimer);
+        this._warmTimer = 0;
+    }
+
     _wake() {
         if (this.globeMap) void this._aim(0);
         else void this._load();
     }
 
     _ensureGlobe() {
-        this.loading = this.loading || this._fetchLocations()
-            .then(() => super._ensureGlobe())
-            .catch((error) => {
-                this.loading = null;
-                throw error;
-            });
+        this.loading = this.loading || super._ensureGlobe().catch((error) => {
+            this.loading = null;
+            throw error;
+        });
         return this.loading;
     }
 
     _load() {
+        this._cancelPhotoWarm();
         if (this._loadingRun) return this._loadingRun;
         this._loadingRun = (async () => {
             try {
                 this.prefetch();
                 await this._ensureGlobe();
                 await this._aim(0);
-                this.globeMap.setActive(this.p > 0 || this.stage > 0);
+                const visible = this.p > 0 || this.stage > 0;
+                this.globeMap.setActive(visible);
+                if (!visible) this.globeMap.map.redraw();
                 this._paint(this.p);
                 this.root.classList.add('is-ready');
             } catch (error) {
@@ -419,8 +443,13 @@ class GlobeHorizon extends GlobeExplorer {
         const ms = this.modal.prefersReducedMotion() ? 0 : duration;
         const center = this.place ? this._aimAt(this.place) : globe.map.getCenter();
         globe.setSpin(false);
-        if (ms === 0) globe.fit(center);
-        this.root.classList.toggle('is-turning', ms > 0);
+        if (ms === 0) {
+            globe.fit(center);
+            this.root.classList.remove('is-turning');
+            if (!this.place) globe.setSpin(true);
+            return;
+        }
+        this.root.classList.add('is-turning');
         const arrived = await globe.turnTo(center, ms);
         if (!arrived) return;
         this.root.classList.remove('is-turning');
@@ -636,5 +665,6 @@ class GlobeHorizon extends GlobeExplorer {
 }
 
 GlobeHorizon.TURN_MS = 620;
+GlobeHorizon.PHOTO_WARM_DELAY_MS = 200;
 
 window.GlobeHorizon = GlobeHorizon;

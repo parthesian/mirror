@@ -318,13 +318,19 @@ class GlobeExplorer {
     }
 
     async _createGlobe() {
-        const boundaries = await window.countryBoundaries.ensureLoaded();
+        const locationsReady = this._fetchLocations();
+        const earthReady = window.earthImage.load();
+        const [boundaries] = await Promise.all([
+            window.countryBoundaries.ensureLoaded(),
+            window.GlobeMap.load()
+        ]);
         const globe = await window.GlobeMap.create(this.sceneContainer, {
-            image: window.earthImage.load(),
+            image: earthReady,
             countries: boundaries.lines,
             onTap: (tap) => this._onGlobeTap(tap),
             onHover: (point) => this._onGlobeHover(point)
         });
+        await locationsReady;
         globe.setPlaces(this._places());
         this.globeMap = globe;
         return globe;
@@ -522,9 +528,8 @@ class GlobeExplorer {
 
         try {
             this.prefetch();
-            await this._fetchLocations();
-            if (this.lifecycle.phase === 'closed') return;
             const globe = await this._ensureGlobe();
+            await this._fetchLocations();
             if (this.lifecycle.phase === 'closed') return;
             globe.fit();
             if (focusLocation) {
