@@ -56,7 +56,7 @@ const StylePicker = {
         bar.append(toggle, hide);
 
         document.addEventListener('click', (event) => {
-            if (panel.hidden || modal.raise > 0 || picker.contains(event.target)) return;
+            if (panel.hidden || horizon.stage > 0 || picker.contains(event.target)) return;
             event.stopPropagation();
             open(false);
         }, true);
