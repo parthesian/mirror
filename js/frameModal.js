@@ -29,6 +29,12 @@ class FrameModal extends Modal {
         this.transit = null;
         this.pull = 0;
         this.raise = 0;
+        this.lift = FrameModal.LEVEL;
+        this.modalLocation.addEventListener('click', (event) => {
+            if (this.horizon.stage > 0) return;
+            event.stopPropagation();
+            this.horizon.advance();
+        });
         this.setStyle(window.PhotoStyles.fromSearch(window.location.search));
     }
 
@@ -75,12 +81,41 @@ class FrameModal extends Modal {
         };
     }
 
-    /** Where another photo will rest, measured by the layout itself and put back before paint. */
-    _frameBoxFor(image) {
-        this.applyPhotoPlacement(image);
+    /** Where the current photo rests, and how it moves when the globe comes up under it. */
+    _seat() {
         const box = this._frameBox();
+        return { box, lift: this.isVerticalModal() ? this._liftOf(box) : FrameModal.LEVEL };
+    }
+
+    /** The same for another photo, measured by the layout itself and put back before paint. */
+    _seatFor(image) {
+        const title = this.modalLocation.textContent;
+        this.applyPhotoPlacement(image);
+        this.modalLocation.textContent = this.formatLocationWithState(image) || title;
+        const seat = this._seat();
+        this.modalLocation.textContent = title;
         this.applyPhotoPlacement(this.imageService.getImageById(this.currentImageId));
-        return box;
+        return seat;
+    }
+
+    /**
+     * Photo and place name slide up to the middle of the room above the globe.
+     * The photo only shrinks where a small screen cannot hold it.
+     */
+    _liftOf(box) {
+        const head = this.getSafeAreaTop() + 12;
+        const foot = window.innerHeight * this.horizon.domeTop - 18;
+        const caption = (parseFloat(getComputedStyle(this.info).paddingTop) || 0) + this.modalLocation.offsetHeight;
+        const scale = Math.min(1, (foot - head - caption) / box.height);
+        const height = box.height * scale;
+        const top = Math.min(box.top, head + (foot - head - height - caption) / 2);
+        const y = top + height / 2 - (box.top + box.height / 2);
+        return { y, scale, caption: top + height - (box.top + box.height) };
+    }
+
+    static setLift(node, { y, scale }, raise) {
+        node.style.translate = raise > 0 ? `0 ${y * raise}px` : '';
+        node.style.scale = raise > 0 && scale < 1 ? String(1 - (1 - scale) * raise) : '';
     }
 
     // ── frames ──
@@ -109,7 +144,8 @@ class FrameModal extends Modal {
 
     /** @param {1 | -1} dir 1 is next. @param {object | null} image null at either end of the roll */
     _begin(dir, image) {
-        const boxes = { leave: this._frameBox(), enter: image ? this._frameBoxFor(image) : null };
+        const from = this._seat();
+        const to = image ? this._seatFor(image) : null;
         const current = this.imageService.getImageById(this.currentImageId);
         this.transit = {
             dir,
@@ -117,12 +153,13 @@ class FrameModal extends Modal {
             t: 0,
             committed: false,
             spring: null,
-            scene: { dir, view: this.modalContent.clientWidth, ...boxes },
-            leave: this._frame(current, boxes.leave, 'is-leaving'),
-            enter: image ? this._frame(image, boxes.enter, 'is-entering') : null
+            scene: { dir, view: this.modalContent.clientWidth, leave: from.box, enter: to?.box || null },
+            leave: { ...this._frame(current, from.box, 'is-leaving'), lift: from.lift },
+            enter: to ? { ...this._frame(image, to.box, 'is-entering'), lift: to.lift } : null
         };
         this.deck.classList.toggle('is-stacked', Boolean(this.style.under));
         this.modal.classList.add('is-in-transit');
+        this._placeSheet();
         this._paint(0);
     }
 
@@ -227,9 +264,20 @@ class FrameModal extends Modal {
         }
     }
 
+    loadImageContent(image) {
+        super.loadImageContent(image);
+        this._settleLift();
+    }
+
+    _settleLift() {
+        this.lift = this._seat().lift;
+        this._placeSheet();
+    }
+
     renderDetails(image) {
         super.renderDetails(image);
-        this.horizon?.show(image);
+        this.horizon.show(image);
+        this._settleLift();
         if (!this._captionDue) return;
         this._captionDue = false;
         const { from, duration, delay, stagger } = this.style.caption;
@@ -274,6 +322,7 @@ class FrameModal extends Modal {
         this.land();
         super.onViewportChange();
         this.horizon?.measure();
+        if (this.isOpen) this._settleLift();
     }
 
     // ── gestures ──
@@ -297,7 +346,10 @@ class FrameModal extends Modal {
             gesture.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
             gesture.originX = x;
             gesture.originY = y;
-            if (gesture.axis === 'x') this.land();
+            if (gesture.axis === 'x') {
+                this.horizon.land();
+                this.land();
+            }
             return;
         }
         if (gesture.axis === 'x') this._scrub(x - gesture.originX);
@@ -345,33 +397,33 @@ class FrameModal extends Modal {
         this._placeSheet();
     }
 
-    /** The globe is coming up. Portrait photos shrink toward the top, wide layouts lift the caption. */
+    /** The globe is coming up, and the photo makes room for it. @param {number} raise 0 to 1 */
     recede(raise) {
         if (raise === this.raise) return;
+        if (this.raise === 0) this.lift = this._seat().lift;
         this.raise = raise;
         this._placeSheet();
     }
 
     _placeSheet() {
-        const { raise, pull } = this;
+        const { raise, pull, lift, transit } = this;
+        const pinned = raise > 0 && Boolean(this.horizon?.pins);
         const vertical = this.isVerticalModal();
-        const scale = (1 - (1 - (vertical ? this._raisedScale() : 1)) * raise) * (1 - Math.min(pull, 400) / 2600);
+        const slide = pinned ? 0 : raise;
         this.modal.classList.toggle('is-raised', raise > 0);
+        this.modal.classList.toggle('is-pinned', pinned);
         this.modal.classList.toggle('is-pulled', pull > 0);
         this.modal.style.opacity = pull > 0 ? String(1 - Math.min(0.55, pull / 520)) : '';
-        this.modalContent.style.transform = scale === 1 && pull === 0
-            ? ''
-            : `translate3d(0, ${pull * 0.7}px, 0) scale(${scale})`;
-        this.info.style.transform = raise > 0 && !vertical
-            ? `translate3d(0, ${-raise * window.innerHeight * 0.12}px, 0)`
+        this.modalContent.style.transform = pull > 0
+            ? `translate3d(0, ${pull * 0.7}px, 0) scale(${1 - Math.min(pull, 400) / 2600})`
             : '';
-        this.facts.style.opacity = raise > 0 && vertical ? String(1 - Math.min(1, raise * 1.5)) : '';
-    }
-
-    /** One size for every photo, so the picture never rescales while they are swiped. */
-    _raisedScale() {
-        const titleFoot = this._captionTop() + 84;
-        return Math.min(0.86, (window.innerHeight * this.horizon.domeTop - 12) / titleFoot);
+        FrameModal.setLift(this.modalImageContainer, lift, slide);
+        if (transit) FrameModal.setLift(transit.leave.node, transit.leave.lift, slide);
+        if (transit?.enter) FrameModal.setLift(transit.enter.node, transit.enter.lift, slide);
+        const caption = vertical ? lift.caption : -window.innerHeight * 0.12;
+        this.info.style.translate = slide > 0 ? `0 ${caption * slide}px` : '';
+        this.info.style.opacity = pinned ? String(1 - window.PhotoStyles.ramp(0, 0.4, raise)) : '';
+        this.facts.style.opacity = slide > 0 && vertical ? String(1 - Math.min(1, slide * 1.5)) : '';
     }
 
     settleGesture(gesture) {
@@ -428,11 +480,14 @@ class FrameModal extends Modal {
             const down = pulled > 0;
             pulled = 0;
             quietAfter = now + 420;
-            if (down) void this.horizon.settle(Math.min(2, this.horizon.stage + 1));
+            if (down) this.horizon.advance();
             else if (this.horizon.stage > 0) void this.horizon.settle(0);
             else this.close();
         }, { passive: true });
     }
 }
+
+/** A photo the globe leaves where it is. */
+FrameModal.LEVEL = { y: 0, scale: 1, caption: 0 };
 
 window.FrameModal = FrameModal;

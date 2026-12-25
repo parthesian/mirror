@@ -113,6 +113,10 @@ the globe explorer's altitude controller is not involved.
 - **A drag picks one axis and keeps it.** Sideways changes photos, up raises
   the globe, down puts the photo back. The photo and the globe follow the
   finger, and the release speed carries into the spring that finishes the move.
+  The prototype compares two globes. With `?globe=under` it stops halfway and
+  the photo slides up at full size. With `?globe=pin` it goes straight to full
+  screen and the photo becomes a print on its place (`js/globePrint.js`).
+  `?rest=hidden` and `?rest=horizon` choose what shows before the swipe.
 - **Two frames, not a resized photo.** During a swipe the leaving and entering
   photos are separate frames, each laid out at its own resting box. A tall
   photo and a wide one trade places without the page reflowing. The next photo

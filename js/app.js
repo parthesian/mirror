@@ -49,7 +49,7 @@ class PhotoGalleryApp {
             this.viewMode = new ViewMode(this.imageService, this.gallery, this.timeline);
             this.filmEffects = new FilmEffects();
             this.globeExplorer = new GlobeHorizon(this.imageService, this.modal);
-            StylePicker.mount(this.modal);
+            StylePicker.mount(this.modal, this.globeExplorer);
             this.controlMenu = new ControlMenu({
                 gallery: this.gallery,
                 viewMode: this.viewMode,
